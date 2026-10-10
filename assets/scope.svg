@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="352" viewBox="0 0 1100 352" role="img" aria-label="覆盖范围与排除项">
+  <title>覆盖范围与排除项</title>
+  <style>
+    .bg { fill: #ffffff; }
+    .in-card { fill: #f0fdf8; stroke: #10b981; stroke-opacity: 0.35; stroke-width: 1.5; }
+    .out-card { fill: #fef6f6; stroke: #ef4444; stroke-opacity: 0.3; stroke-width: 1.5; }
+    .in-hd { fill: #0f766e; }
+    .out-hd { fill: #b91c1c; }
+    .item { fill: #1e293b; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .in-card { fill: #0f1f1c; stroke: #2ea043; stroke-opacity: 0.45; }
+      .out-card { fill: #1f1517; stroke: #f85149; stroke-opacity: 0.4; }
+      .in-hd { fill: #56d364; }
+      .out-hd { fill: #ff7b72; }
+      .item { fill: #c9d1d9; }
+    }
+  </style>
+
+  <rect class="bg" width="1100" height="352"/>
+
+  <g font-family="'Segoe UI', ui-sans-serif, -apple-system, Roboto, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+
+    <!-- LEFT: covered -->
+    <rect class="in-card" x="25" y="34" width="515" height="288" rx="16"/>
+    <text class="in-hd" x="53" y="80" font-size="19" font-weight="700">✓ 本包覆盖</text>
+
+    <circle cx="67" cy="121" r="4" fill="#10b981"/>
+    <text class="item" x="85" y="126" font-size="14">找资产（被动测绘 + 主动探测）</text>
+
+    <circle cx="67" cy="151" r="4" fill="#10b981"/>
+    <text class="item" x="85" y="156" font-size="14">认指纹（技术栈 / 组件 / CMS）</text>
+
+    <circle cx="67" cy="181" r="4" fill="#10b981"/>
+    <text class="item" x="85" y="186" font-size="14">扫端口 / 摸服务（授权范围内）</text>
+
+    <circle cx="67" cy="211" r="4" fill="#10b981"/>
+    <text class="item" x="85" y="216" font-size="14">查人 / 查组织（工商股权、人员关系）</text>
+
+    <circle cx="67" cy="241" r="4" fill="#10b981"/>
+    <text class="item" x="85" y="246" font-size="14">供应链发散（支撑单位、招标挖掘）</text>
+
+    <circle cx="67" cy="271" r="4" fill="#10b981"/>
+    <text class="item" x="85" y="276" font-size="14">全资产类型（web / 小程序 / APP / 公众号 / 接口 / 邮箱 / 云存储）</text>
+
+    <circle cx="67" cy="301" r="4" fill="#10b981"/>
+    <text class="item" x="85" y="306" font-size="14">报告（MD 摘要 + XLSX 台账）</text>
+
+    <!-- RIGHT: excluded -->
+    <rect class="out-card" x="560" y="34" width="515" height="288" rx="16"/>
+    <text class="out-hd" x="588" y="80" font-size="19" font-weight="700">✕ 不在本包</text>
+
+    <circle cx="602" cy="121" r="4" fill="#ef4444"/>
+    <text class="item" x="620" y="126" font-size="14">漏洞验证（PoC 复现）</text>
+
+    <circle cx="602" cy="151" r="4" fill="#ef4444"/>
+    <text class="item" x="620" y="156" font-size="14">漏洞利用（GetShell / 提权 / 横向）</text>
+
+    <circle cx="602" cy="181" r="4" fill="#ef4444"/>
+    <text class="item" x="620" y="186" font-size="14">JS / 接口提取（属渗透阶段动作）</text>
+
+    <circle cx="602" cy="211" r="4" fill="#ef4444"/>
+    <text class="item" x="620" y="216" font-size="14">代码审计</text>
+  </g>
+</svg>

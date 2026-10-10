@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="372" viewBox="0 0 1100 372" role="img" aria-label="8 阶段执行管线">
+  <title>8 阶段执行管线</title>
+  <style>
+    .bg { fill: #ffffff; }
+    .card { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1.5; }
+    .t { fill: #0f172a; font-weight: 600; }
+    .s { fill: #64748b; }
+    .hd { fill: #475569; }
+    .fl { stroke: #cbd5e1; }
+    .fa { fill: #94a3b8; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; }
+      .card { fill: #161b22; stroke: #30363d; }
+      .t { fill: #e6edf3; }
+      .s { fill: #8b949e; }
+      .hd { fill: #8b949e; }
+      .fl { stroke: #3d444d; }
+      .fa { fill: #6e7681; }
+    }
+  </style>
+
+  <rect class="bg" width="1100" height="372"/>
+
+  <g font-family="'Segoe UI', ui-sans-serif, -apple-system, Roboto, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text class="hd" x="30" y="34" font-size="13" font-weight="700" letter-spacing="2.5">EXECUTION PIPELINE · 8 STAGES</text>
+  </g>
+
+  <!-- connectors -->
+  <g class="fa">
+    <polygon points="268,105 268,97 280,101"/>
+    <polygon points="538,105 538,97 550,101"/>
+    <polygon points="808,105 808,97 820,101"/>
+    <polygon points="268,261 268,253 280,257"/>
+    <polygon points="538,261 538,253 550,257"/>
+    <polygon points="808,261 808,253 820,257"/>
+  </g>
+  <g class="fl" stroke-width="2" fill="none">
+    <line x1="266" y1="101" x2="276" y2="101"/>
+    <line x1="536" y1="101" x2="546" y2="101"/>
+    <line x1="806" y1="101" x2="816" y2="101"/>
+    <line x1="266" y1="257" x2="276" y2="257"/>
+    <line x1="536" y1="257" x2="546" y2="257"/>
+    <line x1="806" y1="257" x2="816" y2="257"/>
+  </g>
+
+  <!-- wrap connector: stage 3 -> stage 4 -->
+  <path class="fl" d="M955,168 V200 H145 V222" stroke-width="1.6" stroke-dasharray="5 5" fill="none"/>
+  <polygon class="fa" points="145,228 139,216 151,216"/>
+  <g font-family="'Segoe UI', ui-sans-serif, -apple-system, Roboto, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text class="s" x="550" y="194" font-size="11" text-anchor="middle">continue</text>
+  </g>
+
+  <!-- ===== row 1 ===== -->
+  <!-- 0 -->
+  <rect class="card" x="30" y="72" width="230" height="92" rx="14"/>
+  <rect x="38" y="86" width="4" height="64" rx="2" fill="#64748b"/>
+  <circle cx="70" cy="118" r="17" fill="#64748b"/>
+  <text x="70" y="124" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">0</text>
+  <text class="t" x="98" y="112" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">输入确认</text>
+  <text class="s" x="98" y="136" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">Confirm scope</text>
+
+  <!-- 1 -->
+  <rect class="card" x="300" y="72" width="230" height="92" rx="14"/>
+  <rect x="308" y="86" width="4" height="64" rx="2" fill="#3b82f6"/>
+  <circle cx="340" cy="118" r="17" fill="#3b82f6"/>
+  <text x="340" y="124" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">1</text>
+  <text class="t" x="368" y="112" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">找资产</text>
+  <text class="s" x="368" y="136" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">Asset discovery</text>
+
+  <!-- 2 -->
+  <rect class="card" x="570" y="72" width="230" height="92" rx="14"/>
+  <rect x="578" y="86" width="4" height="64" rx="2" fill="#06b6d4"/>
+  <circle cx="610" cy="118" r="17" fill="#06b6d4"/>
+  <text x="610" y="124" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">2</text>
+  <text class="t" x="638" y="112" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">认指纹</text>
+  <text class="s" x="638" y="136" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">Fingerprinting</text>
+
+  <!-- 3 -->
+  <rect class="card" x="840" y="72" width="230" height="92" rx="14"/>
+  <rect x="848" y="86" width="4" height="64" rx="2" fill="#6366f1"/>
+  <circle cx="880" cy="118" r="17" fill="#6366f1"/>
+  <text x="880" y="124" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">3</text>
+  <text class="t" x="908" y="112" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">扫端口 · 摸服务</text>
+  <text class="s" x="908" y="136" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">Port / service</text>
+
+  <!-- ===== row 2 ===== -->
+  <!-- 4 -->
+  <rect class="card" x="30" y="228" width="230" height="92" rx="14"/>
+  <rect x="38" y="242" width="4" height="64" rx="2" fill="#10b981"/>
+  <circle cx="70" cy="274" r="17" fill="#10b981"/>
+  <text x="70" y="280" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">4</text>
+  <text class="t" x="98" y="268" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">查人 · 查组织</text>
+  <text class="s" x="98" y="292" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">People / org</text>
+
+  <!-- 5 -->
+  <rect class="card" x="300" y="228" width="230" height="92" rx="14"/>
+  <rect x="308" y="242" width="4" height="64" rx="2" fill="#f59e0b"/>
+  <circle cx="340" cy="274" r="17" fill="#f59e0b"/>
+  <text x="340" y="280" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">5</text>
+  <text class="t" x="368" y="268" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">供应链发散</text>
+  <text class="s" x="368" y="292" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">Supply chain</text>
+
+  <!-- 6 -->
+  <rect class="card" x="570" y="228" width="230" height="92" rx="14"/>
+  <rect x="578" y="242" width="4" height="64" rx="2" fill="#a855f7"/>
+  <circle cx="610" cy="274" r="17" fill="#a855f7"/>
+  <text x="610" y="280" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">6</text>
+  <text class="t" x="638" y="268" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">资产展开 · 降噪</text>
+  <text class="s" x="638" y="292" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">Expansion / dedup</text>
+
+  <!-- 7 -->
+  <rect class="card" x="840" y="228" width="230" height="92" rx="14"/>
+  <rect x="848" y="242" width="4" height="64" rx="2" fill="#ec4899"/>
+  <circle cx="880" cy="274" r="17" fill="#ec4899"/>
+  <text x="880" y="280" fill="#ffffff" font-size="17" font-weight="700" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif">7</text>
+  <text class="t" x="908" y="268" font-size="17" font-family="'Segoe UI', ui-sans-serif, Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif">报告</text>
+  <text class="s" x="908" y="292" font-size="11.5" font-family="'Segoe UI', ui-sans-serif, Roboto, Arial, sans-serif">Report</text>
+</svg>

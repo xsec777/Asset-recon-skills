@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+# 运行产物 / 数据（含目标信息，勿提交）
+*.xlsx
+*.csv
+*.mapped.json
+data*.json
+*_raw.json
+report.*
+!table-structure.json
+# 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

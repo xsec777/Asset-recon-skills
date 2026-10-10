@@ -1,0 +1,1080 @@
+{
+  "schema_name": "SRC 综合资产台账结构模板",
+  "schema_version": "2.1",
+  "based_on": "v2.0（10 sheet）；v2.1 新增「应用资产」sheet（小程序/APP/公众号等非 web 资产，全资产类型覆盖铁律）",
+  "domain_model": "SRC 资产侦察台账：以企业为主体，归集其股权结构、域名/IP/URL 互联网暴露面，以及指纹、端口服务、社工线索，**以及非 web 应用资产（小程序/APP/公众号/企业微信/快应用/H5）**。**纯信息搜集，不含任何漏洞验证/利用字段。** v2 在 v1 基础上对齐下游渗透工作流：新增「系统资产」（补上原表缺失的系统层，作同皮合并依据）与「种子队列」（四态台账，支撑断点续跑），统一 host:port 为去重键，并保留 来源sheet+来源行号 用于覆盖率回溯。系统资产 由聚类回填；种子队列 可由资产数据机械投影，两表均可初始为空壳。v2.1 再补「应用资产」——贯彻「全资产类型覆盖」：凡归属单位的资产（web 与非 web）一律入账。",
+  "reusable": true,
+  "upstream": "asset-recon（资产侦察产出）",
+  "downstream": "下游渗透阶段（锁面/自由跳渗透）",
+  "type_vocabulary": {
+    "text": "任意文本",
+    "url": "以 http:// 或 https:// 开头的 URL",
+    "ip": "IPv4 地址",
+    "number": "整数或浮点数",
+    "date": "日期/时间",
+    "enum": "取值受限的离散集合（下方 enumerations 给出候选）",
+    "boolean": "真/假"
+  },
+  "enumerations": {
+    "来源": [
+      "Hunter鹰图[domain]",
+      "Hunter鹰图[domain] / 被动三源",
+      "Hunter鹰图",
+      "被动三源",
+      "crt.sh",
+      "子域爆破",
+      "股权穿透",
+      "naabu",
+      "nmap",
+      "EHole",
+      "人工补充",
+      "FOFA[fofoapi]",
+      "FOFA[cert]",
+      "Hunter鹰图[icp.name]",
+      "网站群导航",
+      "被动三源(本地)",
+      "crt.sh/证书",
+      "httpx探活",
+      "部门预算公开",
+      "ICP备案主体",
+      "微信搜一搜",
+      "应用商店",
+      "产品库[企查查·爱企查]",
+      "小程序聚合平台"
+    ],
+    "应用类型": [
+      "微信小程序",
+      "支付宝小程序",
+      "百度小程序",
+      "抖音小程序",
+      "钉钉小程序",
+      "Android App",
+      "iOS App",
+      "快应用",
+      "微信公众号",
+      "微信服务号",
+      "微信订阅号",
+      "企业微信应用",
+      "H5应用",
+      "其他"
+    ],
+    "分发渠道": [
+      "微信",
+      "支付宝",
+      "应用宝",
+      "App Store",
+      "华为应用市场",
+      "小米应用商店",
+      "OPPO/vivo",
+      "豌豆荚",
+      "官网",
+      "其他"
+    ],
+    "可访问性": [
+      "公网可达",
+      "公网不可达",
+      "需授权内网"
+    ],
+    "协议": [
+      "tcp",
+      "udp"
+    ],
+    "状态": [
+      "open",
+      "filtered",
+      "closed",
+      "待验证"
+    ],
+    "终态": [
+      "待办",
+      "进行中",
+      "已挖透",
+      "同皮已覆盖",
+      "判废"
+    ],
+    "判废原因": [
+      "公网不可达",
+      "需授权内网",
+      "停放页/无业务响应",
+      "超时/探不通",
+      "CDN/静态/第三方",
+      "非100%控股/参股",
+      "假域/业务键",
+      "同皮已由代表覆盖",
+      "其他"
+    ],
+    "登录页形态": [
+      "无",
+      "表单",
+      "SSO",
+      "网关",
+      "管理台挑战页"
+    ]
+  },
+  "sheet_order": [
+    "概览",
+    "股权结构",
+    "域名资产",
+    "IP资产",
+    "URL资产",
+    "系统资产",
+    "应用资产",
+    "指纹识别",
+    "端口服务",
+    "种子队列",
+    "社工线索"
+  ],
+  "sheets": {
+    "概览": {
+      "type": "key_value",
+      "key_col": "A",
+      "value_col": "B",
+      "description": "元数据/汇总看板。A 列为指标项，B 列为对应值。每轮侦察覆盖的维度据此对账。",
+      "fields": [
+        {
+          "key": "生成时间",
+          "value_type": "date",
+          "description": "台账生成时间戳"
+        },
+        {
+          "key": "工具",
+          "value_type": "text",
+          "description": "生成该台账的工具链，如 infogather skill + Claude Code"
+        },
+        {
+          "key": "股权结构",
+          "value_type": "text",
+          "description": "股权结构 sheet 条数，如 '0 条'"
+        },
+        {
+          "key": "域名资产",
+          "value_type": "text",
+          "description": "域名资产条数"
+        },
+        {
+          "key": "IP资产",
+          "value_type": "text",
+          "description": "IP 资产条数"
+        },
+        {
+          "key": "URL资产",
+          "value_type": "text",
+          "description": "URL 资产条数"
+        },
+        {
+          "key": "系统资产",
+          "value_type": "text",
+          "description": "系统资产 sheet 条数（同皮聚类后）"
+        },
+        {
+          "key": "应用资产",
+          "value_type": "text",
+          "description": "应用资产 sheet 条数（小程序/APP/公众号等非 web 资产）"
+        },
+        {
+          "key": "指纹识别",
+          "value_type": "text",
+          "description": "指纹识别条数"
+        },
+        {
+          "key": "端口服务",
+          "value_type": "text",
+          "description": "端口服务条数"
+        },
+        {
+          "key": "种子队列",
+          "value_type": "text",
+          "description": "种子队列 sheet 条数（host:port 原子数）"
+        },
+        {
+          "key": "社工线索",
+          "value_type": "text",
+          "description": "社工线索条数"
+        },
+        {
+          "key": "目标 slug",
+          "value_type": "text",
+          "description": "渗透阶段回填：本地专项库的目标名（如 lixiang），对应 <数据根>/targets/<slug>/"
+        },
+        {
+          "key": "pentrack 库路径",
+          "value_type": "text",
+          "description": "渗透阶段回填：本项目所在的目标专项库绝对路径（<数据根>/targets/<slug>/pentrack.db）"
+        },
+        {
+          "key": "项目 ID",
+          "value_type": "text",
+          "description": "渗透阶段回填：pentrack 项目 id（12 位 hex），用于把台账行与库内记录对上"
+        }
+      ]
+    },
+    "股权结构": {
+      "type": "table",
+      "description": "企业股权穿透。每行一个关联主体（母公司/子公司/分支机构）。",
+      "columns": [
+        {
+          "name": "层级",
+          "letter": "A",
+          "index": 1,
+          "type": "number",
+          "nullable": false,
+          "description": "股权层级（0=目标自身，1=一级子公司…）"
+        },
+        {
+          "name": "公司名称",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": false,
+          "description": "关联主体名称"
+        },
+        {
+          "name": "持股比例",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": true,
+          "description": "持股比例，如 '100%' / '51%'"
+        },
+        {
+          "name": "注册资本",
+          "letter": "D",
+          "index": 4,
+          "type": "text",
+          "nullable": true,
+          "description": "注册资本"
+        },
+        {
+          "name": "法人",
+          "letter": "E",
+          "index": 5,
+          "type": "text",
+          "nullable": true,
+          "description": "法定代表人"
+        },
+        {
+          "name": "成立日期",
+          "letter": "F",
+          "index": 6,
+          "type": "date",
+          "nullable": true,
+          "description": "成立日期"
+        },
+        {
+          "name": "参保数",
+          "letter": "G",
+          "index": 7,
+          "type": "number",
+          "nullable": true,
+          "description": "参保人数"
+        },
+        {
+          "name": "官网/域名",
+          "letter": "H",
+          "index": 8,
+          "type": "text",
+          "nullable": true,
+          "description": "官网或主域名"
+        },
+        {
+          "name": "ICP备案",
+          "letter": "I",
+          "index": 9,
+          "type": "text",
+          "nullable": true,
+          "description": "ICP 备案号"
+        },
+        {
+          "name": "邮箱",
+          "letter": "J",
+          "index": 10,
+          "type": "text",
+          "nullable": true,
+          "description": "联系邮箱"
+        },
+        {
+          "name": "地址",
+          "letter": "K",
+          "index": 11,
+          "type": "text",
+          "nullable": true,
+          "description": "注册/经营地址"
+        },
+        {
+          "name": "来源",
+          "letter": "L",
+          "index": 12,
+          "type": "enum",
+          "nullable": false,
+          "description": "来源",
+          "enum_ref": "来源"
+        }
+      ]
+    },
+    "域名资产": {
+      "type": "table",
+      "description": "发现的域名/子域及其解析 IP。核心暴露面清单；补 端口 后可与 URL资产 按 host:port 合并成队列。",
+      "columns": [
+        {
+          "name": "根域名",
+          "letter": "A",
+          "index": 1,
+          "type": "text",
+          "nullable": true,
+          "description": "根域，如 kanzhun.com"
+        },
+        {
+          "name": "子域名",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": false,
+          "description": "子域名"
+        },
+        {
+          "name": "所属单位",
+          "letter": "C",
+          "index": 3,
+          "type": "enum",
+          "nullable": true,
+          "description": "资产归属主体",
+          "example": "示例科技有限公司"
+        },
+        {
+          "name": "IP",
+          "letter": "D",
+          "index": 4,
+          "type": "ip",
+          "nullable": false,
+          "description": "子域解析到的 IP",
+          "example": "203.0.113.10"
+        },
+        {
+          "name": "来源",
+          "letter": "E",
+          "index": 5,
+          "type": "enum",
+          "nullable": false,
+          "description": "发现来源",
+          "enum_ref": "来源",
+          "example": "Hunter鹰图[domain] / 被动三源"
+        },
+        {
+          "name": "备注",
+          "letter": "F",
+          "index": 6,
+          "type": "text",
+          "nullable": true,
+          "description": "响应状态/备注",
+          "example": "301 Moved Permanently"
+        },
+        {
+          "name": "端口",
+          "letter": "G",
+          "index": 7,
+          "type": "number",
+          "nullable": true,
+          "description": "解析到的服务端口；默认 443（http 场景 80）。用于与 URL资产 按 host:port 合并",
+          "example": 443
+        }
+      ]
+    },
+    "IP资产": {
+      "type": "table",
+      "description": "IP 资产及反查域名。",
+      "columns": [
+        {
+          "name": "IP",
+          "letter": "A",
+          "index": 1,
+          "type": "ip",
+          "nullable": false,
+          "description": "目标 IP",
+          "example": "203.0.113.10"
+        },
+        {
+          "name": "关联域名",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": false,
+          "description": "反查关联域名",
+          "example": "img.kanzhun.com"
+        },
+        {
+          "name": "地理位置",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": true,
+          "description": "地理归属"
+        },
+        {
+          "name": "运营商",
+          "letter": "D",
+          "index": 4,
+          "type": "text",
+          "nullable": true,
+          "description": "运营商/云厂商"
+        },
+        {
+          "name": "类型",
+          "letter": "E",
+          "index": 5,
+          "type": "enum",
+          "nullable": false,
+          "description": "资产归类",
+          "example": "Hunter发现/示例科技有限公司"
+        },
+        {
+          "name": "来源",
+          "letter": "F",
+          "index": 6,
+          "type": "enum",
+          "nullable": false,
+          "description": "来源",
+          "enum_ref": "来源",
+          "example": "Hunter鹰图"
+        }
+      ]
+    },
+    "URL资产": {
+      "type": "table",
+      "description": "可直接访问的 URL 端点清单（含端口）。**主队列源**：scheme+host+port 齐全，直接进种子队列。",
+      "columns": [
+        {
+          "name": "URL",
+          "letter": "A",
+          "index": 1,
+          "type": "url",
+          "nullable": false,
+          "description": "完整 URL（含 scheme+host+port）",
+          "example": "http://203.0.113.10:8880"
+        },
+        {
+          "name": "响应状态",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": false,
+          "description": "HTTP 响应状态/跳转（原列名「系统类型」装的是这个，已改名消除歧义）",
+          "example": "301 Moved Permanently"
+        },
+        {
+          "name": "系统ID",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": true,
+          "description": "回填：该系统聚类结果（关联 系统资产.系统ID）；asset-recon 阶段留空"
+        },
+        {
+          "name": "可访问性",
+          "letter": "D",
+          "index": 4,
+          "type": "enum",
+          "nullable": false,
+          "description": "可达性",
+          "enum_ref": "可访问性",
+          "example": "公网可达"
+        },
+        {
+          "name": "IP",
+          "letter": "E",
+          "index": 5,
+          "type": "ip",
+          "nullable": false,
+          "description": "对应 IP",
+          "example": "203.0.113.10"
+        },
+        {
+          "name": "来源",
+          "letter": "F",
+          "index": 6,
+          "type": "enum",
+          "nullable": false,
+          "description": "来源",
+          "enum_ref": "来源",
+          "example": "Hunter鹰图"
+        },
+        {
+          "name": "备注",
+          "letter": "G",
+          "index": 7,
+          "type": "text",
+          "nullable": true,
+          "description": "标题/备注",
+          "example": "无标题"
+        }
+      ]
+    },
+    "系统资产": {
+      "type": "table",
+      "description": "系统层（原表缺失，本版新增）。一行一个「系统」= 一个同皮组。指纹识别为空时，由 agent 以 host:port 为原子现场聚类回填（title + Server + favicon 哈希 + 登录页特征）。同皮组内只挖代表，其余标「同皮已覆盖」。",
+      "generated_by": "系统聚类（asset-recon 若有指纹列可直接分组；否则由下游渗透 agent 现场抓取回填）",
+      "columns": [
+        {
+          "name": "系统ID",
+          "letter": "A",
+          "index": 1,
+          "type": "text",
+          "nullable": false,
+          "description": "聚类后唯一系统标识（S-001…）"
+        },
+        {
+          "name": "同皮组",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": true,
+          "description": "同皮合并组号（G-01…）；同组只挖代表，其余记「同皮已覆盖」"
+        },
+        {
+          "name": "系统名",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": true,
+          "description": "识别到的系统/产品名（如 XX协同办公 / 用友NC / Jenkins）"
+        },
+        {
+          "name": "host:port",
+          "letter": "D",
+          "index": 4,
+          "type": "text",
+          "nullable": false,
+          "description": "该组代表入口，去重键原子",
+          "example": "203.0.113.10:8880"
+        },
+        {
+          "name": "成员数",
+          "letter": "E",
+          "index": 5,
+          "type": "number",
+          "nullable": true,
+          "description": "该同皮组下的 host:port 数量（含代表）",
+          "example": 3
+        },
+        {
+          "name": "标题",
+          "letter": "F",
+          "index": 6,
+          "type": "text",
+          "nullable": true,
+          "description": "代表站 <title>"
+        },
+        {
+          "name": "Server",
+          "letter": "G",
+          "index": 7,
+          "type": "text",
+          "nullable": true,
+          "description": "HTTP 响应 Server 头"
+        },
+        {
+          "name": "技术栈",
+          "letter": "H",
+          "index": 8,
+          "type": "text",
+          "nullable": true,
+          "description": "框架/中间件/CMS（来自 指纹识别，或现场识别）"
+        },
+        {
+          "name": "登录页",
+          "letter": "I",
+          "index": 9,
+          "type": "enum",
+          "nullable": true,
+          "description": "登录入口形态",
+          "enum_ref": "登录页形态"
+        },
+        {
+          "name": "归属单位",
+          "letter": "J",
+          "index": 10,
+          "type": "text",
+          "nullable": true,
+          "description": "资产归属主体"
+        },
+        {
+          "name": "聚类依据",
+          "letter": "K",
+          "index": 11,
+          "type": "text",
+          "nullable": true,
+          "description": "判同皮的证据：title/Server/favicon哈希/登录页/构建哈希（可多选）"
+        },
+        {
+          "name": "来源sheet",
+          "letter": "L",
+          "index": 12,
+          "type": "text",
+          "nullable": false,
+          "description": "该组代表行的来源 sheet（覆盖率回溯）"
+        },
+        {
+          "name": "来源行号",
+          "letter": "M",
+          "index": 13,
+          "type": "number",
+          "nullable": false,
+          "description": "该组代表行在原 sheet 中的行号"
+        }
+      ]
+    },
+    "应用资产": {
+      "type": "table",
+      "description": "非 web 资产：小程序 / APP(Android·iOS) / 公众号·服务号 / 企业微信 / 快应用 / H5 等（v2 新增，全资产类型覆盖铁律）。此表不得长期为空壳——除非确证单位无任何非 web 资产。后端/接口域名可回流 域名资产 与 种子队列。",
+      "columns": [
+        {
+          "name": "类型",
+          "letter": "A",
+          "index": 1,
+          "type": "enum",
+          "nullable": false,
+          "description": "应用类型",
+          "enum_ref": "应用类型",
+          "example": "微信小程序"
+        },
+        {
+          "name": "名称",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": false,
+          "description": "应用名称",
+          "example": "XX大学微校园"
+        },
+        {
+          "name": "标识",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": true,
+          "description": "appid / APK 包名 / bundle id / 微信号",
+          "example": "wx1234567890abcdef"
+        },
+        {
+          "name": "归属单位",
+          "letter": "D",
+          "index": 4,
+          "type": "text",
+          "nullable": true,
+          "description": "资产归属主体",
+          "example": "XX大学"
+        },
+        {
+          "name": "关联域名/接口",
+          "letter": "E",
+          "index": 5,
+          "type": "text",
+          "nullable": true,
+          "description": "后端 / 接口 / H5 域名（可回流 域名资产）",
+          "example": "api.xx.edu.cn"
+        },
+        {
+          "name": "分发渠道",
+          "letter": "F",
+          "index": 6,
+          "type": "enum",
+          "nullable": true,
+          "description": "分发/上架渠道",
+          "enum_ref": "分发渠道"
+        },
+        {
+          "name": "来源",
+          "letter": "G",
+          "index": 7,
+          "type": "enum",
+          "nullable": false,
+          "description": "发现渠道",
+          "enum_ref": "来源"
+        },
+        {
+          "name": "备注",
+          "letter": "H",
+          "index": 8,
+          "type": "text",
+          "nullable": true,
+          "description": "版本/主体/其他备注"
+        }
+      ]
+    },
+    "指纹识别": {
+      "type": "table",
+      "description": "Web 指纹识别结果（httpx/EHole/favicon 等）。填了可直接给「系统资产」做同皮合并；空壳则由 agent 现场抓。",
+      "columns": [
+        {
+          "name": "URL",
+          "letter": "A",
+          "index": 1,
+          "type": "text",
+          "nullable": false,
+          "description": "目标 URL"
+        },
+        {
+          "name": "IP",
+          "letter": "B",
+          "index": 2,
+          "type": "ip",
+          "nullable": false,
+          "description": "IP"
+        },
+        {
+          "name": "类型",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": false,
+          "description": "指纹类型（web服务器/框架/中间件/CMS）"
+        },
+        {
+          "name": "系统",
+          "letter": "D",
+          "index": 4,
+          "type": "text",
+          "nullable": true,
+          "description": "识别到的系统/产品"
+        },
+        {
+          "name": "指纹识别",
+          "letter": "E",
+          "index": 5,
+          "type": "text",
+          "nullable": false,
+          "description": "指纹详情（server/title/技术栈）"
+        },
+        {
+          "name": "favicon哈希",
+          "letter": "F",
+          "index": 6,
+          "type": "text",
+          "nullable": true,
+          "description": "favicon 的 md5/内容哈希；同皮判定的四要素之一",
+          "example": "a3f5c1d2..."
+        },
+        {
+          "name": "备注",
+          "letter": "G",
+          "index": 7,
+          "type": "text",
+          "nullable": true,
+          "description": "备注"
+        }
+      ]
+    },
+    "端口服务": {
+      "type": "table",
+      "description": "端口与服务版本探测（naabu/nmap）。当前导出为空白壳，待主动扫描回填。",
+      "columns": [
+        {
+          "name": "URL",
+          "letter": "A",
+          "index": 1,
+          "type": "text",
+          "nullable": false,
+          "description": "URL"
+        },
+        {
+          "name": "IP",
+          "letter": "B",
+          "index": 2,
+          "type": "ip",
+          "nullable": false,
+          "description": "IP"
+        },
+        {
+          "name": "端口",
+          "letter": "C",
+          "index": 3,
+          "type": "number",
+          "nullable": false,
+          "description": "端口号"
+        },
+        {
+          "name": "协议",
+          "letter": "D",
+          "index": 4,
+          "type": "enum",
+          "nullable": false,
+          "description": "协议",
+          "enum_ref": "协议"
+        },
+        {
+          "name": "服务",
+          "letter": "E",
+          "index": 5,
+          "type": "text",
+          "nullable": true,
+          "description": "服务名"
+        },
+        {
+          "name": "版本",
+          "letter": "F",
+          "index": 6,
+          "type": "text",
+          "nullable": true,
+          "description": "版本"
+        },
+        {
+          "name": "状态",
+          "letter": "G",
+          "index": 7,
+          "type": "enum",
+          "nullable": false,
+          "description": "状态",
+          "enum_ref": "状态"
+        },
+        {
+          "name": "来源",
+          "letter": "H",
+          "index": 8,
+          "type": "text",
+          "nullable": false,
+          "description": "来源"
+        }
+      ]
+    },
+    "种子队列": {
+      "type": "table",
+      "description": "四态台账（原表缺失，本版新增）= 下游渗透的执行队列与断点。一行一个 host:port 原子。跨会话续跑先读本表找「待办」；跑完用 来源sheet+来源行号 核对覆盖率。等同渗透工作流的种子队列台账。",
+      "is_queue": true,
+      "columns": [
+        {
+          "name": "host:port",
+          "letter": "A",
+          "index": 1,
+          "type": "text",
+          "nullable": false,
+          "description": "去重键/原子；台账计数只认这一列",
+          "example": "203.0.113.10:8880"
+        },
+        {
+          "name": "系统ID",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": true,
+          "description": "关联 系统资产.系统ID"
+        },
+        {
+          "name": "同皮组",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": true,
+          "description": "关联 系统资产.同皮组"
+        },
+        {
+          "name": "来源sheet",
+          "letter": "D",
+          "index": 4,
+          "type": "text",
+          "nullable": false,
+          "description": "该行来自哪张 sheet（覆盖率回溯）",
+          "example": "URL资产"
+        },
+        {
+          "name": "来源行号",
+          "letter": "E",
+          "index": 5,
+          "type": "number",
+          "nullable": false,
+          "description": "该行在原 sheet 中的行号",
+          "example": 128
+        },
+        {
+          "name": "可访问性",
+          "letter": "F",
+          "index": 6,
+          "type": "enum",
+          "nullable": true,
+          "description": "从 URL资产.可访问性 带过来",
+          "enum_ref": "可访问性"
+        },
+        {
+          "name": "终态",
+          "letter": "G",
+          "index": 7,
+          "type": "enum",
+          "nullable": false,
+          "description": "四态",
+          "enum_ref": "终态",
+          "example": "待办"
+        },
+        {
+          "name": "判废原因",
+          "letter": "H",
+          "index": 8,
+          "type": "enum",
+          "nullable": true,
+          "description": "终态=判废 时必填",
+          "enum_ref": "判废原因"
+        },
+        {
+          "name": "已出漏洞数",
+          "letter": "I",
+          "index": 9,
+          "type": "number",
+          "nullable": false,
+          "description": "该系统已落盘漏洞数",
+          "example": 0
+        },
+        {
+          "name": "最后操作时间",
+          "letter": "J",
+          "index": 10,
+          "type": "date",
+          "nullable": true,
+          "description": "本条最后一次被处理的时间"
+        }
+      ]
+    },
+    "社工线索": {
+      "type": "table",
+      "description": "社会工程/人员组织线索。当前导出为 4 列空白壳且无表头；下方为建议复用的标准 6 字段布局（proposed）。",
+      "proposed": true,
+      "columns": [
+        {
+          "name": "维度",
+          "letter": "A",
+          "index": 1,
+          "type": "text",
+          "nullable": false,
+          "description": "线索维度（人员/组织/邮箱/账号）",
+          "proposed": true
+        },
+        {
+          "name": "类型",
+          "letter": "B",
+          "index": 2,
+          "type": "text",
+          "nullable": false,
+          "description": "线索类型",
+          "proposed": true
+        },
+        {
+          "name": "名称",
+          "letter": "C",
+          "index": 3,
+          "type": "text",
+          "nullable": false,
+          "description": "人员/组织名",
+          "proposed": true
+        },
+        {
+          "name": "角色",
+          "letter": "D",
+          "index": 4,
+          "type": "text",
+          "nullable": true,
+          "description": "角色/职务",
+          "proposed": true
+        },
+        {
+          "name": "关联",
+          "letter": "E",
+          "index": 5,
+          "type": "text",
+          "nullable": true,
+          "description": "关联资产/系统",
+          "proposed": true
+        },
+        {
+          "name": "来源",
+          "letter": "F",
+          "index": 6,
+          "type": "text",
+          "nullable": false,
+          "description": "来源",
+          "proposed": true
+        }
+      ]
+    }
+  },
+  "cross_sheet_relations": [
+    {
+      "join_key": "IP",
+      "links": [
+        "域名资产.IP",
+        "IP资产.IP",
+        "URL资产.IP",
+        "指纹识别.IP",
+        "端口服务.IP"
+      ],
+      "note": "以 IP 串联各资产 sheet"
+    },
+    {
+      "join_key": "URL",
+      "links": [
+        "URL资产.URL",
+        "指纹识别.URL",
+        "端口服务.URL"
+      ],
+      "note": "以 URL 串联端点/指纹/端口"
+    },
+    {
+      "join_key": "来源",
+      "links": [
+        "股权结构.来源",
+        "域名资产.来源",
+        "IP资产.来源",
+        "URL资产.来源",
+        "端口服务.来源"
+      ],
+      "note": "溯源每个资产的发现渠道"
+    },
+    {
+      "join_key": "host:port",
+      "links": [
+        "URL资产.URL（归一化 host+port）",
+        "系统资产.host:port",
+        "种子队列.host:port",
+        "端口服务.IP+端口"
+      ],
+      "note": "全局去重键。域名资产按 端口(默认443/80) 补齐后并入 URL资产；台账计数只认合并后的 host:port 原子数"
+    },
+    {
+      "join_key": "系统ID",
+      "links": [
+        "系统资产.系统ID",
+        "URL资产.系统ID",
+        "种子队列.系统ID"
+      ],
+      "note": "把 URL 行归到「系统」，支撑同皮合并与按系统统计"
+    }
+  ],
+  "conventions": {
+    "encoding": "UTF-8",
+    "header_row": "各 table 类 sheet 第 1 行为表头；概览为 key-value 双列",
+    "empty_shells": "指纹识别/端口服务/系统资产/种子队列 初始可仅建表头、无数据，代表相应阶段尚未执行",
+    "reuse_guidance": "以此 JSON 为模板，按 sheets/columns 生成同结构 xlsx；enum_ref 字段引用 enumerations 取值集合做校验；跑完资产侦察后由下游渗透阶段回填 系统资产 / 种子队列 两表的最新状态，以及 概览 的 目标 slug / pentrack 库路径 / 项目 ID 三项",
+    "dedup_key": "host:port —— 域名资产按默认端口补齐后与 URL资产 合并；台账只认合并后的原子数（避免「上千条」误当上千个目标）",
+    "provenance": "种子队列每行必须带 来源sheet + 来源行号，缺则无法回溯覆盖率",
+    "queue_states": "四态：待办 / 进行中 / 已挖透 / 同皮已覆盖 / 判废（判废必带原因）",
+    "same_template": "同皮判定四要素：title + Server + favicon 哈希 + 登录页特征；指纹识别为空时由 agent 现场聚类写回 系统资产",
+    "scope_boundary": "本包只做信息搜集：系统资产 由指纹/聚类回填（title + Server + favicon 哈希 + 登录页）；种子队列 的 终态/判废原因 可由资产数据机械投影（不可达即判废），但「已出漏洞数」属下游渗透阶段产物——asset-recon 恒写 0，不产出任何漏洞内容。",
+    "queue_derivation": "脚本未收到 queue 键时自动派生：以 urls 为主、domains 补子域（默认端口 443/80），按 host:port 去重；可访问性 ∈ 公网不可达 / 需授权内网 → 终态=判废 + 原因，其余=待办"
+  },
+  "sec_pentest_alignment": {
+    "purpose": "把本表对齐下游渗透的锁面/自由跳工作流。",
+    "changes": [
+      "新增 系统资产 sheet：补上原表缺失的「系统」层，为同皮合并（§3.3）提供依据",
+      "新增 种子队列 sheet：承载四态台账，支撑断点续跑与覆盖率核对",
+      "URL资产.系统类型 → 响应状态：原列实际装响应状态（示例 301 Moved Permanently），改名消除歧义",
+      "URL资产 新增 系统ID：回填聚类结果，可 join 系统资产",
+      "域名资产 新增 端口：默认 443/80，用于与 URL资产 按 host:port 合并",
+      "指纹识别 新增 favicon哈希：同皮判定四要素之一",
+      "概览 新增 系统资产 / 种子队列 条数两项",
+      "概览 新增 目标 slug / pentrack 库路径 / 项目 ID 三项（由 渗透阶段回填，把台账与本地专项库对上）",
+      "v2.1 新增 应用资产 sheet（小程序/APP/公众号/企业微信/快应用/H5 等非 web 资产）+ 概览 对应计数项；落实「全资产类型覆盖」铁律"
+    ],
+    "consumption_order": [
+      "1 以 URL资产 为主队列源，域名资产补子域；按 host:port 去重 → 逐行写入 种子队列（终态=待办）",
+      "2 可访问性 = 公网不可达 / 需授权内网 → 终态=判废 + 原因，不进队列",
+      "3 指纹识别为空时，以 host:port 为原子现场聚类（title+Server+favicon+登录页）→ 回填 系统资产",
+      "4 同皮组内只挖代表，其余标 同皮已覆盖（§3.3）",
+      "5 逐行更新 终态 / 已出漏洞数 / 最后操作时间；跑完用 来源sheet+来源行号 核对覆盖率"
+    ]
+  }
+}

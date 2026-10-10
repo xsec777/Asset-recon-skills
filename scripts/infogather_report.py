@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+infogather_report.py — 资产侦察报告编排器（MD 摘要 + 表格文件）
+
+链路位置（**本文件不再自带 xlsx 渲染**，只做编排）：
+
+    原始结果.json ──► [convert_to_std_v2.py 标准化/映射/派生队列] ──► mapped
+                     ──► [gen_ledger_v2.py schema 驱动渲染] ──► 表格文件.xlsx
+                     ──► [本文 generate_md()] ──► 摘要报告.md
+
+最终交付两份文件：
+  1) 表格文件（xlsx）：由 gen_ledger_v2.py 渲染，结构严格遵循
+     references/table-structure.json（10 Sheet：概览 / 股权结构 / 域名资产 / IP资产 / URL资产 /
+     系统资产 / 指纹识别 / 端口服务 / 种子队列 / 社工线索）。
+  2) 简洁 MD 报告：说明用了哪些工具、统计搜集的资产数量与类型，并引用上面这张表格文件。
+
+⚠️ 本包只做信息搜集，不含任何漏洞验证 / 利用字段。
+
+用法:
+    # 一步出两份文件（xlsx + md）
+    python.exe infogather_report.py --target "目标名" --input data.json --output report.xlsx
+    python.exe infogather_report.py --target "目标名" --input data.json --output report.xlsx \
+        --tools "Hunter鹰图,crt.sh,naabu,nmap"
+
+    # 只生成空白表格（无 --input）
+    python.exe infogather_report.py --target "目标名" --output report.xlsx
+
+    # 追加导出中间产物 mapped.json（便于排障/复现）
+    python.exe infogather_report.py --target "目标名" --input data.json --output report.xlsx --dump-mapped
+
+JSON 输入格式（顶层 key 必须严格匹配下表；字段名大小写敏感）:
+    {
+      "meta": {"tools": ["Hunter鹰图", "crt.sh", "naabu", "nmap"]},   # 可选，缺省按非空 sheet 推断
+      "equity":      [{"level":"母公司","company":"...","share":"...","capital":"...","person":"...",
+                       "date":"...","insured":"...","website":"...","icp":"...","emails":"...","address":"...","source":"..."}],
+      "domains":     [{"root":"example.com","sub":"admin.example.com","unit":"目标公司","ip":"1.2.3.4","source":"Hunter鹰图","note":"官网","port":443}],
+      "ips":         [{"ip":"1.2.3.4","domain":"example.com","location":"北京","isp":"电信","type":"Hunter发现","source":"Hunter鹰图"}],
+      "urls":        [{"url":"https://admin.example.com","status":"200 OK","system_id":"S-001","accessible":"公网可达","ip":"1.2.3.4","source":"DNS爆破","note":"⭐可深入"}],
+      "systems":     [{"system_id":"S-001","group":"G-01","name":"后台管理","host_port":"admin.example.com:443","members":3,"title":"管理后台","server":"nginx","stack":"Vue + SpringBoot","login":"表单","unit":"目标公司","evidence":"title+Server","src_sheet":"URL资产","src_row":2}],
+      "fingerprints":[{"target":"admin.example.com","ip":"1.2.3.4","type":"CMS","system":"WordPress","fingerprint":"6.2","favicon_hash":"a3f5c1d2","note":"<meta generator>","source":"httpx"}],
+      "ports":       [{"url":"https://admin.example.com","ip":"1.2.3.4","port":443,"protocol":"tcp","service":"https","version":"","state":"open","source":"nmap -sV"}],
+      "queue":       [{"host_port":"admin.example.com:443","system_id":"S-001","group":"G-01","src_sheet":"URL资产","src_row":2,"accessible":"公网可达","state":"待办","reject_reason":"","found":0,"last_op":""}],   # 可选，缺省自动派生
+      "social":      [{"dim":"组织","type":"子公司","name":"示例供应链","role":"","related":"示例中国","source":"爱企查"}],
+      "todos":       [{"priority":"⭐⭐⭐","action":"对发现的资产做资产展开与指纹聚类去重"}]   # 可选，仅进 MD 报告
+    }
+
+「种子队列」未提供 "queue" 键时由 convert_to_std_v2 自动派生（urls + domains → host:port 去重；
+可访问性 = 公网不可达 / 需授权内网 → 终态「判废」+原因，其余「待办」）；显式提供（含空列表）则原样写入。
+「系统资产」需自行聚类后写入（同皮判定四要素：title + Server + favicon 哈希 + 登录页）。
+"""
+import argparse
+import json
+import os
+import sys
+from datetime import datetime
+
+# 同目录兄弟脚本作为模块复用（无需 shell 调用，规避 Windows 中文参数问题）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import convert_to_std_v2 as conv          # noqa: E402
+import gen_ledger_v2 as ledger            # noqa: E402
+
+
+SCHEMA_PATH = os.path.normpath(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "references", "table-structure.json"))
+
+# 资产类型统计用的中文标签（顺序与 table-structure.json 的明细 sheet 一致）
+STAT_LABELS = {
+    "股权结构": "equity",
+    "域名资产": "domains",
+    "IP资产": "ips",
+    "URL资产": "urls",
+    "系统资产": "systems",
+    "指纹识别": "fingerprints",
+    "端口服务": "ports",
+    "种子队列": "queue",
+    "社工线索": "social",
+}
+
+
+def infer_tools(data):
+    """当未显式给出工具时，按非空 sheet 推断用到的能力/工具"""
+    mapping = {
+        "equity": "工商/股权穿透（天眼查/爱企查/小蓝本）",
+        "domains": "子域采集（Subfinder/OneForAll/crt.sh/子域爆破）",
+        "ips": "IP 反查 / 三平台测绘（Quake/FOFA/Hunter）",
+        "urls": "URL 采集 / 三平台测绘",
+        "systems": "系统聚类（同皮合并：title + Server + favicon + 登录页）",
+        "fingerprints": "认指纹（httpx/EHole/favicon）",
+        "ports": "端口服务（naabu/nmap）",
+        "social": "人员/组织核查",
+    }
+    tools = []
+    for key, label in mapping.items():
+        if data.get(key):
+            tools.append(label)
+    return tools or ["未记录（请通过 --tools 或 meta.tools 补充）"]
+
+
+def generate_md(target, xlsx_path, data, tools):
+    """生成简洁直观的 MD 报告：工具清单 + 资产统计 + 表格文件引用 + 待深入（下一步建议）"""
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    lines = []
+    lines.append(f"# 资产侦察报告：{target}")
+    lines.append("")
+    lines.append(f"> 生成时间：{now}　|　表格文件：`{os.path.basename(xlsx_path)}`")
+    lines.append("")
+
+    # 一、使用的工具
+    lines.append("## 一、使用的工具")
+    lines.append("")
+    for t in tools:
+        lines.append(f"- {t}")
+    lines.append("")
+
+    # 二、资产搜集统计
+    lines.append("## 二、资产搜集统计")
+    lines.append("")
+    lines.append("| 资产类型 | 数量 |")
+    lines.append("|---|---|")
+    total = 0
+    for sheet_name, key in STAT_LABELS.items():
+        n = len(data.get(key, []))
+        total += n
+        lines.append(f"| {sheet_name} | {n} |")
+    lines.append(f"| **合计** | **{total}** |")
+    lines.append("")
+
+    # 三、表格文件
+    lines.append("## 三、表格文件")
+    lines.append("")
+    lines.append(f"完整资产清单见表格文件 **`{os.path.basename(xlsx_path)}`**（结构遵循 `references/table-structure.json`），")
+    lines.append("含 10 个 Sheet：")
+    lines.append("")
+    lines.append("- 概览：生成时间、工具、各维度条数汇总")
+    lines.append("- 股权结构：关联主体（母公司/子公司/分支）")
+    lines.append("- 域名资产：根域名 / 子域名 / 解析 IP / 来源")
+    lines.append("- IP资产：IP / 反查域名 / 地理位置 / 运营商 / 类型")
+    lines.append("- URL资产：可直接访问的端点（含端口）/ 响应状态 / 可访问性")
+    lines.append("- 系统资产：同皮聚类后的「系统」层（系统ID / 同皮组 / host:port / 技术栈）")
+    lines.append("- 指纹识别：Web 指纹（服务器/框架/中间件/CMS）/ favicon 哈希")
+    lines.append("- 端口服务：端口 / 协议 / 服务 / 版本 / 状态")
+    lines.append("- 种子队列：host:port 四态台账（待办 / 已挖透 / 同皮已覆盖 / 判废），供下游续跑")
+    lines.append("- 社工线索：人员 / 组织 / 邮箱 / 账号 维度")
+    lines.append("")
+
+    # 四、待深入（下一步建议，仅进 MD，不进资产台账）
+    todos = data.get("todos", [])
+    if todos:
+        lines.append("## 四、待深入")
+        lines.append("")
+        for t in todos[:15]:
+            lines.append(f"- {t.get('priority','')} {t.get('action','')}")
+        lines.append("")
+
+    return "\n".join(lines)
+
+
+def create_empty_template(target):
+    """空白数据（仅待办示例），供手动填写"""
+    return {
+        "domains": [],
+        "ips": [],
+        "urls": [],
+        "social": [],
+        "todos": [
+            {"priority": "⭐⭐⭐", "action": f"nslookup 确认 {target} 的主域名解析 IP"},
+            {"priority": "⭐⭐⭐", "action": "crt.sh 查询证书子域名"},
+            {"priority": "⭐⭐⭐", "action": "子域名爆破（subfinder / oneforall）"},
+            {"priority": "⭐⭐", "action": "FOFA/Hunter 搜 domain / icp.name"},
+            {"priority": "⭐⭐", "action": "已知 IP 全端口扫描（naabu + nmap -sV）"},
+            {"priority": "⭐⭐", "action": "招标公告挖掘行业系统"},
+        ],
+    }
+
+
+def load_json(path):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def build_report(target, output_xlsx, data, tools, schema_path=SCHEMA_PATH,
+                 dump_mapped=False, meta=None):
+    """编排：原始 JSON → 标准化 → schema 驱动渲染 xlsx → 生成 MD。返回 (xlsx, md, info)。
+
+    meta: 概览附加行，如 `{"目标 slug": "lixiang", "pentrack 库路径": "<数据根>/targets/lixiang/pentrack.db",
+    "项目 ID": "<12 位 hex>"}` —— 由 sec-pentest 阶段回填，用于把 xlsx 与本地专项库对上。
+    """
+    # 1) 标准化（含 queue 派生 + 中英字段映射 + schema 校验）
+    mapped = conv.convert(data, schema_path)
+
+    # 2) schema 驱动渲染 xlsx（唯一正路）
+    info = ledger.render(schema_path, mapped, target, output_xlsx, tools=tools, meta=meta)
+
+    # 2.1) 可选：落盘中间产物，便于排障与复现
+    if dump_mapped:
+        mapped_path = os.path.splitext(output_xlsx)[0] + ".mapped.json"
+        with open(mapped_path, "w", encoding="utf-8") as f:
+            json.dump(mapped, f, ensure_ascii=False, indent=2)
+        info["mapped_path"] = mapped_path
+
+    # 3) MD 摘要
+    md_path = os.path.splitext(output_xlsx)[0] + ".md"
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(generate_md(target, output_xlsx, data, tools))
+
+    return output_xlsx, md_path, info
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="资产侦察报告编排器（convert_to_std_v2 + gen_ledger_v2 → xlsx + MD）")
+    parser.add_argument("--target", required=True, help="目标名称")
+    parser.add_argument("--output", default=None, help="输出 xlsx 路径（自动生成同名 .md）")
+    parser.add_argument("--input", default=None, help="输入 JSON 数据文件")
+    parser.add_argument("--tools", default=None, help="使用的工具，逗号分隔（未给则从数据推断）")
+    parser.add_argument("--schema", default=SCHEMA_PATH, help="table-structure.json 路径")
+    parser.add_argument("--dump-mapped", action="store_true", help="追加导出中间产物 mapped.json")
+    parser.add_argument("--meta", default=None,
+                        help="概览附加行 JSON（如 '{\"目标 slug\":\"lixiang\",\"项目 ID\":\"...\"}'）")
+    args = parser.parse_args()
+
+    if not args.output:
+        desktop = os.path.join(os.path.expanduser("~"), "Desktop")
+        safe = args.target.replace(" ", "_").replace("（", "").replace("）", "")[:20]
+        args.output = os.path.join(desktop, f"资产台账_{safe}_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx")
+
+    data = load_json(args.input) if args.input else create_empty_template(args.target)
+
+    # 工具清单：CLI > JSON meta.tools > 推断
+    if args.tools:
+        tools = [t.strip() for t in args.tools.split(",") if t.strip()]
+    elif isinstance(data, dict) and isinstance(data.get("meta"), dict) and data["meta"].get("tools"):
+        tools = data["meta"]["tools"]
+    else:
+        tools = infer_tools(data)
+
+    # 概览附加行：JSON data.meta > CLI --meta（CLI 优先）——
+    # 用于把 xlsx 与本地 pentrack 专项库对上（一目标一库）
+    meta = {}
+    if isinstance(data, dict) and isinstance(data.get("meta"), dict):
+        for k in ("目标 slug", "pentrack 库路径", "项目 ID"):
+            if data["meta"].get(k):
+                meta[k] = data["meta"][k]
+    if args.meta:
+        meta.update(json.loads(args.meta))
+
+    xlsx_path, md_path, info = build_report(
+        args.target, args.output, data, tools, schema_path=args.schema,
+        dump_mapped=args.dump_mapped, meta=(meta or None))
+
+    print(f"[+] 表格文件已生成: {xlsx_path}（{len(info['sheets'])} sheets，引擎 gen_ledger_v2）")
+    print(f"[+] MD 报告已生成:  {md_path}")
+    print(f"[+] 工具: {tools}")
+    print(f"[+] 资产合计: {sum(len(data.get(k, [])) for k in STAT_LABELS.values())} 条")
+    print(f"[+] 种子队列: {info['counts'].get('种子队列', 0)} 行（host:port 原子）")
+    if info.get("mapped_path"):
+        print(f"[+] 中间产物 mapped.json: {info['mapped_path']}")
+    if info["violations"]:
+        print(f"[!] 枚举合规告警 {len(info['violations'])} 处，建议复核（详见 gen_ledger_v2 输出逻辑）")
+
+
+if __name__ == "__main__":
+    main()

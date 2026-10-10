@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="320" viewBox="0 0 1100 320" role="img" aria-label="asset-recon — 全量信息搜集与攻击面测绘">
+  <title>asset-recon — 全量信息搜集与攻击面测绘</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#080d1c"/>
+      <stop offset="52%" stop-color="#0f1a38"/>
+      <stop offset="100%" stop-color="#1a1030"/>
+    </linearGradient>
+    <radialGradient id="g1" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#3d7bff" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#3d7bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M36 0H0V36" fill="none" stroke="#6f8fd6" stroke-opacity="0.11" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="ttl" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="55%" stop-color="#d6e4ff"/>
+      <stop offset="100%" stop-color="#8fb0ff"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#3d7bff" stop-opacity="0"/>
+      <stop offset="18%" stop-color="#3d7bff"/>
+      <stop offset="50%" stop-color="#a855f7"/>
+      <stop offset="82%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#ec4899" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1100" height="320" fill="url(#bg)"/>
+  <rect width="1100" height="320" fill="url(#grid)"/>
+  <ellipse cx="960" cy="70" rx="300" ry="210" fill="url(#g1)"/>
+  <ellipse cx="180" cy="330" rx="280" ry="180" fill="url(#g2)"/>
+
+  <g transform="translate(950,160)" opacity="0.9">
+    <circle r="118" fill="none" stroke="#5f86e0" stroke-opacity="0.14"/>
+    <circle r="88" fill="none" stroke="#5f86e0" stroke-opacity="0.18"/>
+    <circle r="58" fill="none" stroke="#5f86e0" stroke-opacity="0.22"/>
+    <circle r="28" fill="none" stroke="#5f86e0" stroke-opacity="0.28"/>
+    <line x1="-118" y1="0" x2="118" y2="0" stroke="#5f86e0" stroke-opacity="0.14"/>
+    <line x1="0" y1="-118" x2="0" y2="118" stroke="#5f86e0" stroke-opacity="0.14"/>
+    <path d="M0 0 L-84 -84 A118 118 0 0 1 -118 0 Z" fill="#4f7dff" fill-opacity="0.12"/>
+    <path d="M0 0 L-84 -84" stroke="#7ea6ff" stroke-opacity="0.55" stroke-width="1.2"/>
+    <g stroke="#8fb0ff" stroke-opacity="0.22" stroke-width="1">
+      <line x1="-46" y1="-62" x2="12" y2="-26"/>
+      <line x1="12" y1="-26" x2="62" y2="-42"/>
+      <line x1="12" y1="-26" x2="-58" y2="40"/>
+      <line x1="12" y1="-26" x2="38" y2="74"/>
+    </g>
+    <circle cx="-46" cy="-62" r="4.5" fill="#57d9a3"/>
+    <circle cx="62" cy="-42" r="4.5" fill="#ffb454"/>
+    <circle cx="-58" cy="40" r="4.5" fill="#ff6b81"/>
+    <circle cx="38" cy="74" r="4.5" fill="#63b3ff"/>
+    <circle cx="12" cy="-26" r="6" fill="#ffffff" fill-opacity="0.92"/>
+  </g>
+
+  <g font-family="'Segoe UI', ui-sans-serif, -apple-system, Roboto, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+    <text x="72" y="94" fill="#7f9cd6" font-size="14" font-weight="600" letter-spacing="4">ASSET RECONNAISSANCE SKILL</text>
+    <text x="72" y="166" fill="url(#ttl)" font-size="62" font-weight="800" letter-spacing="-1">asset-recon</text>
+    <text x="72" y="206" fill="#9fb3d9" font-size="20">全量信息搜集 · 攻击面测绘 · 资产台账渲染</text>
+  </g>
+
+  <g font-family="'Segoe UI', ui-sans-serif, -apple-system, Roboto, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14">
+    <rect x="72" y="232" width="122" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="133" y="253" fill="#dbe6ff" text-anchor="middle">9 件套一键部署</text>
+
+    <rect x="204" y="232" width="96" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="252" y="253" fill="#dbe6ff" text-anchor="middle">三平台测绘</text>
+
+    <rect x="310" y="232" width="82" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="351" y="253" fill="#dbe6ff" text-anchor="middle">股权穿透</text>
+
+    <rect x="402" y="232" width="96" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="450" y="253" fill="#dbe6ff" text-anchor="middle">供应链发散</text>
+
+    <rect x="508" y="232" width="120" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="568" y="253" fill="#dbe6ff" text-anchor="middle">MD + XLSX 台账</text>
+  </g>
+
+  <rect x="0" y="316" width="1100" height="4" fill="url(#accent)"/>
+</svg>
