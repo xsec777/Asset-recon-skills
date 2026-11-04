@@ -2,18 +2,22 @@
 # OneForAll 便捷调用包装脚本
 # ---------------------------------------------------------------
 # 修复要点（踩过的坑）：
-#   1. 用装有 OneForAll 依赖的那个 Python 解释器运行——
-#      requirements.txt 的依赖必须已 `pip install` 到该环境，否则 ModuleNotFoundError。
-#      本脚本默认取环境变量 OFA_PYTHON，未设置则用 `python`。
+#   1. 必须用系统 Python 3.10（python）——
+#      OneForAll 全部依赖装在这个环境里（__pycache__ 为 cpython-310）。
+#      用其他 Python（如 3.13 干净环境）会报 ModuleNotFoundError: fire/dns 等。
 #   2. --port 只接受 'small'|'medium'|'large'，传 'none' 会报
 #      "The specified request port range is incorrect" 并回退到只扫 80。
-#   3. 建议在 config/setting.py 中禁用 google/yahoo/ask/yandex 等不可达模块
-#      并把超时收小；否则单模块可空耗 130s+ 拖死任务。
+#   3. 已在 config/setting.py 中禁用 google/yahoo/ask/yandex 等国内不可达模块
+#      并把超时从 (13,27) 收到 (5,10)；否则单模块可空耗 130s+ 拖死任务。
 # ---------------------------------------------------------------
 set -uo pipefail
 
-PY="${OFA_PYTHON:-python}"
-OFA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY="${PYTHON_PATH:-python}"
+if [[ -f "$(dirname "${BASH_SOURCE[0]}")/oneforall.py" ]]; then
+    OFA_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+else
+    OFA_DIR="${OFA_DIR:-$(dirname "$0")}"
+fi
 cd "$OFA_DIR" || exit 1
 
 usage() {

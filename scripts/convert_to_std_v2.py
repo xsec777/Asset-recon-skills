@@ -1,34 +1,39 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-convert_to_std_v2.py — 原始结果 → 标准映射（mapped）JSON
+convert_to_std_v2.py — 原始结果 → 标准映射（mapped）JSON 及标准目标流转表 (targets.csv)
 
 链路位置（gen_ledger_v2.py 声明的上游，本版补齐）：
 
-    原始结果.json ──convert_to_std_v2.py──▶ mapped.json ──gen_ledger_v2.py──▶ 台账.xlsx
-      (英文 key)                              (中文 sheet 名/列名)               (schema 驱动)
+    原始结果.json ──convert_to_std_v2.py──┬──▶ mapped.json ──gen_ledger_v2.py──▶ 台账.xlsx
+      (英文 key)                          │      (中文 sheet 名/列名)               (schema 驱动)
+                                          └──▶ targets.csv (原子 13 列实战目标流转表，面向自动化调度)
 
-职责（三件事，全部纯本地、无网络）：
+职责（四件事，全部纯本地、无网络）：
   1) 种子队列派生：未显式提供 "queue" 时，由 urls + domains 按 host:port 归一化去重派生；
      可访问性 ∈ {公网不可达, 需授权内网} → 终态=判废 + 原因，其余=待办。
   2) 字段中英映射：把管线各阶段天然产出的英文 key 行，映射成
      references/table-structure.json 定义的中文列名（列名 = 该 schema 的正本）。
   3) schema 一致性校验：启动即比对「映射表 ↔ schema 列名与顺序」，
      任一侧漂移立即报错退出（防止结构改了但映射没跟上）。
+  4) 实战目标流转表导出：聚合全源资产，去重生成面向后续任务调度/安全审计的标准 targets.csv（原子 13 列）。
 
 ⚠️ 本包只做信息搜集，不含任何漏洞验证 / 利用字段。
 
 用法:
   python convert_to_std_v2.py --input data.json --output mapped.json \
-        [--schema references/table-structure.json]
+        [--schema references/table-structure.json] [--export-csv targets.csv]
 
   # 作为模块被 infogather_report.py 复用
   import convert_to_std_v2 as conv
   mapped = conv.convert(raw_data, schema_dict)
+  rows = conv.export_targets_csv(raw_data, "targets.csv")
 """
 import argparse
+import csv
 import json
 import os
+import re
 import sys
 
 # ── 英文顶层 key → 中文 sheet 名（与 table-structure.json 的 sheet_order 对齐，不含概览）──
@@ -250,12 +255,353 @@ def counts(mapped):
     return {s: len(mapped.get(s, [])) for s in KEY_TO_SHEET.values()}
 
 
+# ── 实战目标流转表 (targets.csv) 导出逻辑 ──
+
+CORE_KEYWORDS = (
+    "管理", "admin", "crm", "oa", "sso", "portal", "vpn", "api", "登录", "auth",
+    "平台", "后台", "中心", "user", "login", "gateway", "认证", "权限", "控制台",
+    "console", "master", "corp", "internal"
+)
+
+TARGETS_CSV_COLUMNS = [
+    "target_id",
+    "host",
+    "port",
+    "scheme",
+    "url",
+    "ip",
+    "domain",
+    "service",
+    "title",
+    "stack",
+    "accessible",
+    "priority",
+    "source",
+]
+
+
+def make_target_id(host, port):
+    """生成合规的原子系统唯一标识: sys_<HOST>_<PORT>
+    点号/短横等非数字字母字符统一替换为下划线，全小写，安全防注入
+    """
+    clean = re.sub(r"[^a-zA-Z0-9]", "_", str(host).lower()).strip("_")
+    return f"sys_{clean}_{port}"
+
+
+def _root_domain(host):
+    """提取主机名的根域名 (支持 .com.cn / .edu.cn / .gov.cn 等多级顶级域)"""
+    if not host or host.replace(".", "").isdigit() or ":" in host:
+        return ""
+    parts = host.strip(".").split(".")
+    if len(parts) >= 3 and parts[-2] in ("com", "edu", "gov", "net", "org", "ac", "co"):
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+
+
+def _parse_host_port_scheme(raw, default_port=None):
+    """从 url 或 host[:port] 中解析出 (host, port, scheme)"""
+    s = (str(raw) if raw is not None else "").strip()
+    scheme = ""
+    if "://" in s:
+        scheme, s = s.split("://", 1)
+        scheme = scheme.lower()
+    s = s.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if "@" in s:
+        s = s.rsplit("@", 1)[1]
+    if s.startswith("["):
+        host, _, rest = s.partition("]")
+        host = host + "]"
+        port = rest[1:] if rest.startswith(":") else ""
+    elif ":" in s:
+        host, _, port = s.rpartition(":")
+        if not port.isdigit():
+            host, port = s, ""
+    else:
+        host, port = s, ""
+    if not port:
+        if default_port:
+            port = str(default_port)
+        elif scheme == "https":
+            port = "443"
+        elif scheme == "http":
+            port = "80"
+        else:
+            port = "443"
+    if not scheme:
+        scheme = "https" if str(port) in ("443", "8443") else "http"
+    p_int = int(port) if str(port).isdigit() else 443
+    return host, p_int, scheme
+
+
+def export_targets_csv(data, output_csv):
+    """从搜集成果中聚合生成标准实战目标流转表 (targets.csv)
+
+    聚合 systems / urls / domains / ports / fingerprints / ips，
+    提取 (host, port) 原子实体，计算实战优先级与指纹聚合，
+    输出 13 列标准字段，UTF-8-SIG 编码。
+    兼容原始 JSON (英文 key) 与映射后 JSON (中文 sheet 名)。
+    返回导出的行列表（dict 数组）。
+    """
+    targets = {}
+
+    # 1. 系统资产 (systems / 系统资产)
+    systems_data = data.get("systems") or data.get("系统资产") or []
+    for s in systems_data:
+        hp = s.get("host_port") or s.get("访问地址") or ""
+        host, port, scheme = _parse_host_port_scheme(hp)
+        if not host:
+            continue
+        key = (host.lower(), port)
+        stack_parts = []
+        stack_val = s.get("stack") or s.get("Web框架") or ""
+        server_val = s.get("server") or s.get("Web容器") or ""
+        if stack_val:
+            stack_parts.append(str(stack_val).strip())
+        if server_val and server_val not in str(stack_val):
+            stack_parts.append(str(server_val).strip())
+        combined_stack = " / ".join(filter(None, stack_parts))
+
+        title = s.get("title") or s.get("网页标题") or s.get("name") or s.get("系统名称") or ""
+        src = s.get("src_sheet") or s.get("来源表") or "系统资产"
+        group = s.get("group") or s.get("同皮分组") or ""
+        is_core = any(k in (str(title) + " " + host).lower() for k in CORE_KEYWORDS)
+
+        targets[key] = {
+            "host": host,
+            "port": port,
+            "scheme": scheme,
+            "url": f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/",
+            "ip": s.get("ip") or s.get("解析IP") or "",
+            "domain": _root_domain(host),
+            "service": "https" if scheme == "https" else "http",
+            "title": title,
+            "stack": combined_stack,
+            "accessible": "公网可达",
+            "priority": "P0-核心业务" if is_core else "P1-常规系统",
+            "source": src,
+            "cluster_group": group,
+        }
+
+    # 2. URL资产 (urls / URL资产)
+    urls_data = data.get("urls") or data.get("URL资产") or []
+    for u in urls_data:
+        raw_url = u.get("url") or u.get("网页URL") or ""
+        host, port, scheme = _parse_host_port_scheme(raw_url)
+        if not host:
+            continue
+        key = (host.lower(), port)
+        acc = (u.get("accessible") or u.get("可访问性") or "").strip() or "公网可达"
+        src = u.get("source") or u.get("信息来源") or "URL资产"
+        ip = u.get("ip") or u.get("解析IP") or ""
+        note = u.get("note") or u.get("备注") or u.get("系统名称") or ""
+        is_core = any(k in (str(note) + " " + host).lower() for k in CORE_KEYWORDS)
+
+        if key not in targets:
+            entry_url = f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/"
+            targets[key] = {
+                "host": host,
+                "port": port,
+                "scheme": scheme,
+                "url": entry_url,
+                "ip": ip,
+                "domain": _root_domain(host),
+                "service": "https" if scheme == "https" else "http",
+                "title": note,
+                "stack": "",
+                "accessible": acc,
+                "priority": "P0-核心业务" if is_core else "P1-常规系统",
+                "source": src,
+                "cluster_group": "",
+            }
+        else:
+            t = targets[key]
+            if ip and not t["ip"]:
+                t["ip"] = ip
+            if acc:
+                t["accessible"] = acc
+            if src and src not in t["source"]:
+                t["source"] += f"; {src}"
+            if not t["title"] and note:
+                t["title"] = note
+            if is_core and t["priority"] != "P0-核心业务":
+                t["priority"] = "P0-核心业务"
+
+    # 3. 域名资产 (domains / 域名资产)
+    domains_data = data.get("domains") or data.get("域名资产") or []
+    for d in domains_data:
+        sub = d.get("sub") or d.get("子域名") or d.get("root") or d.get("根域名") or ""
+        p_val = d.get("port") or d.get("端口") or 443
+        host, port, scheme = _parse_host_port_scheme(sub, default_port=p_val)
+        if not host:
+            continue
+        key = (host.lower(), port)
+        ip = d.get("ip") or d.get("解析IP") or ""
+        root = d.get("root") or d.get("根域名") or _root_domain(host)
+        src = d.get("source") or d.get("信息来源") or "域名资产"
+        note = d.get("note") or d.get("备注") or ""
+        is_core = any(k in (str(note) + " " + host).lower() for k in CORE_KEYWORDS)
+
+        if key not in targets:
+            entry_url = f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/"
+            targets[key] = {
+                "host": host,
+                "port": port,
+                "scheme": scheme,
+                "url": entry_url,
+                "ip": ip,
+                "domain": root,
+                "service": "https" if scheme == "https" else "http",
+                "title": note,
+                "stack": "",
+                "accessible": "公网可达",
+                "priority": "P0-核心业务" if is_core else "P1-常规系统",
+                "source": src,
+                "cluster_group": "",
+            }
+        else:
+            t = targets[key]
+            if ip and not t["ip"]:
+                t["ip"] = ip
+            if root and not t["domain"]:
+                t["domain"] = root
+            if src and src not in t["source"]:
+                t["source"] += f"; {src}"
+            if not t["title"] and note:
+                t["title"] = note
+            if is_core and t["priority"] != "P0-核心业务":
+                t["priority"] = "P0-核心业务"
+
+    # 4. 端口服务 (ports / 端口服务)
+    ports_data = data.get("ports") or data.get("端口服务") or []
+    for p in ports_data:
+        raw_target = p.get("url") or p.get("目标资产") or p.get("ip") or p.get("解析IP") or ""
+        p_val = p.get("port") or p.get("端口") or 80
+        host, port, scheme = _parse_host_port_scheme(raw_target, default_port=p_val)
+        if not host:
+            continue
+        key = (host.lower(), port)
+        svc = (p.get("service") or p.get("应用协议") or "").strip() or scheme
+        src = p.get("source") or p.get("信息来源") or "端口服务"
+        ip = p.get("ip") or p.get("解析IP") or ""
+        ver = p.get("version") or p.get("产品版本") or ""
+
+        if key not in targets:
+            entry_url = f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/"
+            targets[key] = {
+                "host": host,
+                "port": port,
+                "scheme": scheme,
+                "url": entry_url,
+                "ip": ip,
+                "domain": _root_domain(host),
+                "service": svc,
+                "title": "",
+                "stack": ver,
+                "accessible": "公网可达",
+                "priority": "P1-常规系统",
+                "source": src,
+                "cluster_group": "",
+            }
+        else:
+            t = targets[key]
+            if ip and not t["ip"]:
+                t["ip"] = ip
+            if svc and t["service"] in ("http", "https"):
+                t["service"] = svc
+            if ver and ver not in t["stack"]:
+                t["stack"] = (t["stack"] + " / " + ver).strip(" /")
+            if src and src not in t["source"]:
+                t["source"] += f"; {src}"
+
+    # 5. 指纹反哺 (fingerprints / 指纹识别)
+    fps_data = data.get("fingerprints") or data.get("指纹识别") or []
+    for fp in fps_data:
+        t_raw = fp.get("target") or fp.get("目标资产") or fp.get("ip") or fp.get("解析IP") or ""
+        host, port, _ = _parse_host_port_scheme(t_raw)
+        key = (host.lower(), port)
+        fp_sys = fp.get("system") or fp.get("组件名称") or ""
+        fp_ver = fp.get("fingerprint") or fp.get("组件版本") or ""
+        fp_str = f"{fp_sys} {fp_ver}".strip()
+        if key in targets and fp_str:
+            if fp_str not in targets[key]["stack"]:
+                targets[key]["stack"] = (targets[key]["stack"] + " / " + fp_str).strip(" /")
+
+    # 6. IP 反向补齐 (ips / IP资产)
+    ips_data = data.get("ips") or data.get("IP资产") or []
+    for item in ips_data:
+        ip_val = item.get("ip") or item.get("IP地址") or ""
+        dom_val = item.get("domain") or item.get("绑定域名") or ""
+        if ip_val and dom_val:
+            for (h, p), t in targets.items():
+                if h == dom_val.lower() and not t["ip"]:
+                    t["ip"] = ip_val
+
+    # 7. 可达性与边缘判断
+    for (h, p), t in targets.items():
+        if t["accessible"] in ("公网不可达", "需授权内网"):
+            t["priority"] = "P2-边缘资产"
+
+    # 8. 泛解析与同皮模板聚类抑制 (P3-同皮已覆盖)
+    clusters = {}
+    for (h, p), t in targets.items():
+        if t["ip"] and t["title"] and t["accessible"] == "公网可达":
+            c_key = (t["ip"], t["title"].strip())
+            clusters.setdefault(c_key, []).append((h, p))
+
+    for c_key, members in clusters.items():
+        if len(members) >= 3:
+            members_sorted = sorted(members, key=lambda x: (len(x[0]), x[0]))
+            for duplicate_key in members_sorted[1:]:
+                if targets[duplicate_key]["priority"] != "P0-核心业务":
+                    targets[duplicate_key]["priority"] = "P3-同皮已覆盖"
+
+    # 9. 排序输出 (P0 核心业务优先，其次域名与端口)
+    priority_order = {"P0-核心业务": 0, "P1-常规系统": 1, "P2-边缘资产": 2, "P3-同皮已覆盖": 3}
+    sorted_targets = sorted(
+        targets.values(),
+        key=lambda x: (
+            priority_order.get(x["priority"], 9),
+            x["domain"],
+            x["host"],
+            x["port"]
+        )
+    )
+
+    rows = []
+    for t in sorted_targets:
+        target_id = make_target_id(t["host"], t["port"])
+        rows.append({
+            "target_id": target_id,
+            "host": t["host"],
+            "port": t["port"],
+            "scheme": t["scheme"],
+            "url": t["url"],
+            "ip": t["ip"],
+            "domain": t["domain"],
+            "service": t["service"],
+            "title": t["title"],
+            "stack": t["stack"],
+            "accessible": t["accessible"],
+            "priority": t["priority"],
+            "source": t["source"],
+        })
+
+    os.makedirs(os.path.dirname(os.path.abspath(output_csv)), exist_ok=True)
+    with open(output_csv, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=TARGETS_CSV_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    return rows
+
+
 def main():
-    ap = argparse.ArgumentParser(description="原始结果 JSON → 标准映射 JSON（gen_ledger_v2 的上游）")
+    ap = argparse.ArgumentParser(description="原始结果 JSON → 标准映射 JSON 与标准目标流转表")
     ap.add_argument("--input", required=True, help="原始结果 JSON（英文顶层 key）")
     ap.add_argument("--output", required=True, help="输出的 mapped JSON（中文 sheet 名）")
     ap.add_argument("--schema", default=None, help="table-structure.json 路径（缺省取包内 references/）")
     ap.add_argument("--no-validate", action="store_true", help="跳过 schema 一致性校验（不建议）")
+    ap.add_argument("--export-csv", default=None, help="同时导出标准实战目标流转表 targets.csv 路径")
     args = ap.parse_args()
 
     schema = load_schema(args.schema)
@@ -270,6 +616,10 @@ def main():
     print(f"[+] mapped 已生成: {args.output}")
     print(f"[+] 各表条数: {c}")
     print(f"[+] 合计: {sum(c.values())} 条（不含概览）")
+
+    if args.export_csv:
+        csv_rows = export_targets_csv(raw, args.export_csv)
+        print(f"[+] targets.csv 已导出: {args.export_csv}（共 {len(csv_rows)} 条实战目标）")
 
 
 if __name__ == "__main__":

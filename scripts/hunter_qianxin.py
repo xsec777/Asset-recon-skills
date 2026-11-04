@@ -13,7 +13,7 @@ hunter-qianxin — 奇安信鹰图平台(Hunter) 资产测绘 API 客户端
   - `page_size` 必须 >=1（实测 3 以下/异常值会返回「页大小不合法」）。
   - 响应: {"code":200,"msg":"success","data":{"total":N,"arr":[...],"rest_quota":"今日剩余积分: ..."}}
 
-鉴权优先级：命令行 --key > 环境变量 HUNTER_API_KEY（本脚本不内置任何 key）。
+鉴权：命令行 --key > 环境变量 HUNTER_API_KEY（无内置 Key）。
 依赖: Python 3.8+, 仅标准库(urllib/base64)。
 """
 
@@ -31,8 +31,7 @@ from pathlib import Path
 # 配置
 # ============================================================
 
-# 本脚本不内置任何 key：鉴权只走 --key 或环境变量 HUNTER_API_KEY。
-DEFAULT_API_KEY = ""
+# 鉴权只走 --key 或环境变量 HUNTER_API_KEY（无内置 Key）。
 
 BASE_URL = "https://hunter.qianxin.com/openApi/search"
 
@@ -57,7 +56,7 @@ class HunterAPI:
             key: API Key；缺省顺序 = --key > 环境变量 HUNTER_API_KEY
             request_interval: 请求间隔秒数
         """
-        self.key = key or os.environ.get("HUNTER_API_KEY") or DEFAULT_API_KEY
+        self.key = key or os.environ.get("HUNTER_API_KEY")
         if not self.key:
             raise ValueError("请设置 HUNTER_API_KEY 环境变量或传 --key")
         self.request_interval = request_interval or REQUEST_INTERVAL
@@ -100,7 +99,7 @@ class HunterAPI:
         资产搜索（核心接口）
 
         Args:
-            query: Hunter 查询语法，如 'domain.suffix="target.com"' / 'ip="1.2.3.4"' / 'cert="target.com"'
+            query: Hunter 查询语法，如 'domain.suffix="kfc.com.cn"' / 'ip="1.2.3.4"' / 'cert="kfc.com.cn"'
             page: 页码
             page_size: 每页条数（1~100，实测需 >=1）
             is_web: 1=web资产, 2=非web, 3=全部
@@ -175,9 +174,9 @@ def print_usage():
     print()
     print("示例:")
     print('  python hunter_qianxin.py validate')
-    print('  python hunter_qianxin.py search \'domain.suffix="target.com"\' --size 20')
-    print('  python hunter_qianxin.py search \'cert="target.com"\' --web 3 --export')
-    print('  python hunter_qianxin.py search \'icp.name="示例科技有限公司"\' --web 3')
+    print('  python hunter_qianxin.py search \'domain.suffix="kfc.com.cn"\' --size 20')
+    print('  python hunter_qianxin.py search \'cert="kfc.com.cn"\' --web 3 --export')
+    print('  python hunter_qianxin.py search \'icp.name="环胜电子商务（上海）有限公司"\' --web 3')
 
 
 def main():

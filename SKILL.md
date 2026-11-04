@@ -1,18 +1,7 @@
 ---
-name: asset-recon
-description: |
-  全量信息搜集与攻击面测绘总编排 Skill。把"公司名 / 组织名 / 主域名 → 攻击面决策"的全自动信息搜集管线
-  固化为一套可执行的 AI 工作流：找资产、认指纹、扫端口摸服务、查人查组织、股权穿透、
-  供应链发散、边缘资产关联、三平台测绘、资产展开降噪、生成资产台账。
-  **只做信息搜集，不做漏洞验证 / 利用。**
-  **覆盖全资产类型（铁律）：web / 小程序 / APP(Android·iOS) / 公众号·服务号 / 企业微信 / 开放接口 /
-  邮箱 / 云存储 / 证书 / IP-ASN / 其他——凡归属该单位一律搜集入账。只收域名+IP+URL 视为搜集不完整。**
-  最终交付：**一份简洁 MD 摘要报告**（工具清单 + 资产统计）+ **一张表格文件**（xlsx，11 sheet，结构见
-  references/table-structure.json）。
-  TRIGGER when 用户要：从公司名/组织名做红队信息收集、全量资产测绘、边缘/影子资产发现、供应链打点、
-  股权穿透、指纹识别、端口/服务探测、人员/组织核查、攻击面盘点、生成资产台账。
-  DO NOT trigger：漏洞验证与利用、JS 提取/接口提取（属渗透阶段动作）、代码审计、非侦察类任务、纯概念问答。
-agent_created: true
+name: recon
+description: >-
+  全量信息搜集与攻击面测绘总编排。覆盖被动测绘（FOFA/Quake/Hunter）、主动探测、股权穿透、供应链拓线、全资产类型盘点（Web/小程序/APP/公众号等）与结构化台账交付。不做漏洞验证与利用。
 ---
 
 # 全量信息搜集与攻击面测绘（总编排）
@@ -21,18 +10,19 @@ agent_created: true
 
 > ⚠️ **范围声明**：本 Skill **只做信息搜集（攻击面测绘）**，**不包含、也不执行任何漏洞验证或利用**。
 > 漏洞验证 / 利用不在本包职责内——本包产出的是"有哪些资产"，
-> 不是"这些资产有什么漏洞"。**JS 提取（转子女神/URLFinder/LinkFinder）同样不在本包管线内**——
-> 那是后续针对具体站点渗透时才做的动作，本包只交付到"资产清单 + 存活 + 指纹 + 端口 + 目录"为止。
+> 不是"这些资产有什么漏洞"。**JS 深度分析（转子女神）不在本包管线内**——
+> 那是后续针对具体站点渗透时才做的动作，本包只交付到"资产清单 + 存活 + 指纹 + 端口 + 目录"为止；
+> URLFinder / LinkFinder 作 URL/接口静态提取保留（见 `references/toolGuide.md` §2 E2 / E3）。
 
 本 Skill 覆盖"公司名 / 组织名 / 主域名 → 攻击面决策"的**全量信息搜集**管线，覆盖以下能力：
 
 - **找资产**：被动测绘（三平台 Quake/FOFA/Hunter、证书/图标/ICP/WhoIS/C段）+ 主动探测（子域爆破、三件套）+ 股权穿透 + 边缘资产六维关联。
-- **认指纹**：技术栈 / 组件 / CMS / 框架 / 中间件 / 操作系统识别（httpx -tech-detect、EHole、favicon hash、响应头）。
-- **扫端口 / 摸服务**：全端口扫描 + 服务与版本探测（naabu、nmap -sV）。
+- **认指纹**：技术栈 / 组件 / CMS / 框架 / 中间件 / 操作系统识别（whatweb、favicon hash、httpx、响应头）。
+- **扫端口 / 摸服务**：全端口扫描 + 服务与版本探测（nmap -sV、tscanplus MCP `ip_scan`）。
 - **查人 / 查组织**：工商股权（天眼查/爱企查/小蓝本）、人员/邮箱/组织关系核查。
 - **供应链发散**：支撑单位、招标挖掘、同类站点、源码获取链。
 - **资产展开 + 降噪闭环**：把种子铺成攻击面网络、404/403 判读、指纹去重、每次响应追问"还告诉我什么"。
-- **报告**：多源结果汇成结构化台账，最终交付**一份简洁 MD 摘要报告**（用了哪些工具、搜集了多少资产、各类型数量）+ **一张表格文件**（xlsx，11 sheet，结构见 `references/table-structure.json`）。
+- **报告交付**：多源结果汇聚为标准实战交付三件套（`report.xlsx` 11-Sheet 全景台账 + `report.targets.csv` 标准实战目标流转表 + `report.md` 执行摘要）。
 
 本文件是总指挥：定义"按什么顺序打、每类能力用什么工具、拿到结果怎么展开、怎么落地成报告"，细节下沉到 `references/` 与 `platform-skills/`。
 
@@ -53,35 +43,40 @@ agent_created: true
   └─ 公司名/组织名/主域名；明确授权范围、输出路径、是否含主动扫描
 
 阶段 1  找资产（被动优先，主动兜底）        → references/02, 03, 05, 07, 11, 12, 13 + platform-skills/
-  ├─ 种子采集（三件套）：子域(被动+主动) / 全端口 / 一级目录爆破
-  ├─ 三平台测绘：Quake(先跑,cert全) + FOFA(第三方 fofoapi 线主用，日卡/官方后备) + Hunter(交叉,ICP)
-  ├─ 非 web 全类型（🔴 见 §2.5）：ICP备案主体(域名/网站/APP/小程序) + 微信搜一搜 + 应用商店 + 产品库 → 应用资产 sheet
+  ├─ 种子采集（三件套）：子域(被动+主动) / 核心端口 / 一级目录爆破
+  ├─ 三平台测绘：FOFA（fofoapi 线主用，大批量）→ Quake（补证书与非 HTTP 面）→ Hunter（交叉 ICP）
+  ├─ 非 web 全类型（🔴 见 §2.5）：ICP备案主体(域名/网站/APP/小程序) + 微信搜一搜 + 应用商店 + 云原生Bucket → 应用资产 sheet
   ├─ 边缘资产六维：ICP / 证书 / 图标hash / Body / WhoIS / C段 交叉关联
-  └─ 股权穿透：爱企查/小蓝本 → 批量子公司 → 递归(深度3-4, 持股≥51%) → 组织树
+  └─ 股权穿透防膨胀（🔴 见 04）：爱企查/天眼查 → 递归深度≤3；持股≥51%进核心面，20-49%仅作参考锁定，<20%排除
 
 阶段 2  认指纹                                → references/09-fingerprint.md
-  └─ httpx -tech-detect / EHole / favicon hash / 响应头 → 技术栈/组件/CMS/框架/OS
+  └─ whatweb / httpx / favicon hash / 响应头 → 技术栈/组件/CMS/框架/OS
 
-阶段 3  扫端口 / 摸服务                       → references/10-port-service.md
-  └─ naabu 全端口 → nmap -sV 服务版本探测（仅授权范围内）
+阶段 3  扫端口 / 摸服务（分级探测矩阵）         → references/10-port-service.md
+  ├─ Tier 0 (CDN/高防)：严禁主动扫描，继承测绘 80/443
+  ├─ Tier 1 (公网批量 IP>10)：精细化 Web + 高危管控端口快速探活（80/443/7001/8000-9000/6379/3306等）
+  └─ Tier 2 (核心源站/自建IDC IP≤5)：tscanplus MCP `ip_scan` 全端口（或 nmap -p 1-65535） → nmap -sV 精细指纹识别（仅限授权内）
 
-阶段 4  查人 / 查组织                         → references/04-equity-penetration.md + tyc-mcp
+阶段 4  查人 / 查组织                         → references/04-equity-penetration.md + 爱企查/天眼查网页
   └─ 天眼查/爱企查/小蓝本 股权与人员；邮箱/泄露/组织关系核查
 
 阶段 5  供应链发散                           → references/06-supply-chain.md
   └─ 支撑单位识别 → 招标挖掘 → 同类站点 → 源码获取链
 
-阶段 6  资产展开 + 降噪闭环                  → references/03-expansion-methodology.md
-  └─ 种子铺成攻击面网络；404/403 判读；指纹聚类归组（只加视角、台账全量保留）；闭环追问
+阶段 6  资产展开 + CDN熔断防污染             → references/03-expansion-methodology.md
+  ├─ CDN熔断铁律：CNAME/多地解析/Header 判定 CDN 节点，严禁对 CDN IP 开展 C段(/24) 扩展！
+  ├─ 真实源站穿透：历史 DNS 回溯 / 证书 SAN 交叉 / 未套 CDN 边缘子域 / 邮件头反查
+  ├─ 云原生存储桶：主流云 OSS/COS/OBS 正则匹配与公开状态码探测（200公开/403私有/404不存在）
+  └─ 指纹聚类归组：只加视角、明细全量保留进台账
 
 阶段 7  报告生成（MD 摘要 + 表格文件）       → references/08-report-format.md + scripts/
-  └─ 三脚本链路：convert_to_std_v2.py(标准化/字段映射/派生队列) → gen_ledger_v2.py(schema 驱动渲染 10-sheet 表格)
+  └─ 三脚本链路：convert_to_std_v2.py(标准化/字段映射/派生队列) → gen_ledger_v2.py(schema 驱动渲染 11-sheet 表格)
      └─ infogather_report.py 编排上述两步并写简洁 MD 报告（工具清单 + 资产统计 + 表格文件引用）
 ```
 
 **执行顺序要点**（来自一线实战）：
-1. 免费工具先跑（subfinder / crt.sh），零成本拿基础子域。
-2. 三平台组合拳：Quake 先跑（无配额、cert 数据全）→ FOFA 补充（配额有限、先 title 过滤）→ Hunter 交叉验证（拿 ICP 主体）。
+1. 免费工具先跑（Subfinder / DNSDumpster / crt.sh），零成本拿基础子域。
+2. 三平台组合拳：FOFA 主用（fofoapi 线，先 title 过滤）→ Quake 补证书与非 HTTP 面 → Hunter 交叉验证（拿 ICP 主体）。
 3. 测绘完必做股权穿透：只看到 IP 不知道归属 = 半截工作。
 4. 被动拿到的资产 → 认指纹 → 对关键 IP/域名做端口服务探测 → 查人/组织收口。
 5. 所有结果先整理为 Markdown 表格给用户确认，再生成 xlsx 落地。
@@ -133,12 +128,12 @@ Web/HTTP · 微信生态（小程序·公众号·企业微信）· 移动 APP（
 
 ```
 1. 所有 Quake/FOFA/Hunter 调用，必须在已登录的浏览器页面中执行（API 方式除外）
-2. 绝不用 chrome_network_request（不带 Cookie，返回空）
+2. 绝不用裸网络请求（不带 Cookie，返回空）；浏览器内取证用 `list_network_requests` / `get_network_request`
 3. 绝不用硬编码 Authorization（每个会话 token 不同，写死必失败）
 4. JS fetch 必须加 credentials: 'include'（继承浏览器登录态）
-5. 先 get_windows_and_tabs 找已有标签页，避免重复打开
+5. 先 `list_pages` 找已有标签页，避免重复打开
 6. body 搜索大公司误报率 70-99%，仅限中小企业/特有产品名使用
-7. FOFA 双线配额：**第三方 fofoapi 线（可选）**（`remain_api_query` 每日重置 + `remain_api_data` 总数据余量，
+7. FOFA 双线配额：**第三方 fofoapi 线主用**（`remain_api_query` 每日重置 + `remain_api_data` 总数据余量，
    开工先查 `info/my` 余量，扣费=返回条数，stats/host 聚合每次扣 1000）；日卡线 200 次/日省着用。
    两线共同纪律：先 title 过滤再搜、不 body 搜；第三方线⚠️不支持 `is_domain`（网段查询直接 `ip="x.x.x.0/24"`）。
 8. Quake API 硬上限 100 条/次（size>100 返回空）；total>100 用"子域名细分"或"C段细分"拼凑全量
@@ -161,16 +156,17 @@ Web/HTTP · 微信生态（小程序·公众号·企业微信）· 移动 APP（
 
 ## 6. 各维度工具与要点
 
-> 需预装的**资产搜集工具（9 件套）**的安装、命令、参数、坑见 `references/00-tools-manual.md`；
-> 一键部署脚本见项目根 `install.ps1`。
+> 本机已装工具的**路径 + 常用命令 + 关键坑**速查见 `references/12-local-tools.md`；完整决策表以
+> `references/toolGuide.md` 为正本（14 工具全量手册，2026-10-01 移入本包）。
 
 ### 6.1 找资产
-- 被动：subfinder / OneForAll / crt.sh（证书子域）/ 三平台（Quake/FOFA/Hunter）。**OneForAll 运行坑（`cd` 到目录、模块白名单、通配符塌缩）见 `references/00-tools-manual.md` §2.2，漏一条就跑不通 / 跑不完。**
+- 被动：Subfinder / OneForAll / crt.sh（证书子域，本机 `<TOOLS_ROOT>/crt.sh/crt.sh.exe`）/ DNSDumpster / 三平台（Quake/FOFA/Hunter）。**OneForAll 运行坑（必须用系统 python `python`、模块白名单、通配符塌缩）见 `references/12-local-tools.md` §1，漏一条就跑不通 / 跑不完。**
 - 组织名起步（企业资产四源，`references/02` §0.1）：爱企查+风鸟双平台（风鸟可搜 APP 资产）→ ICP 备案系统
-  （公司名→备案号+域名/网站/小程序/APP，备案号再反查搜索引擎导出域名）→ 多搜索引擎聚合 + 企业关联资产爬取
-  （可选：一体化平台，如无影 / TscanPlus，见 `references/02` §0.1）→ 全部汇总去重成初始主域清单。
+  （公司名→备案号+域名/网站/小程序/APP，备案号再反查搜索引擎导出域名）→
+  无影多搜索引擎聚合导出 + 企业关联资产爬取走**无影 MCP**（无影=TscanPlus 体系，MCP/CLI 操作手册
+  `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`）→ 全部汇总去重成初始主域清单。
 - 子域名合查（`references/02` §1.4）：OneForAll + 空间引擎两路并跑，合并去重后进后处理。
-- IP 网段反哺（`references/02` §2.5）：零散 IP 归并成网段 → FOFA
+- IP 网段反哺（`references/02` §2.5）：零散 IP 用无影资产整理归并成网段 → FOFA
   `ip="x.x.x.0/24" && is_domain=true` 捞同段存活域名资产，回流子域清单。
 - 搜索引擎 dork（`references/11-search-engine-dorks.md`）：报错站 `site:域名` 救活 + 按漏洞类型组织的倾向参数速查，零发包被动面。
 - 主动：子域爆破（仅授权）、全端口扫描（阶段 3）、目录爆破（仅一级）。
@@ -178,72 +174,71 @@ Web/HTTP · 微信生态（小程序·公众号·企业微信）· 移动 APP（
 - 股权穿透：`references/04-equity-penetration.md`（爱企查优先于小蓝本，递归深度 3-4、持股≥51%）。
 
 ### 6.2 认指纹
-- 批量探活 + 指纹：`httpx -tech-detect`（`references/00-tools-manual.md` §2.4）+ EHole 重点系统识别（§2.5）；
-  导入域名/IP 清单一步完成探活与技术栈识别，存活与技术栈直接进台账。
-- `httpx -tech-detect` 通用技术栈 + `EHole finger` 重点系统；favicon hash（MMH3）跨站同款比对（见 `references/00-tools-manual.md` §2.4/§2.5）。
+- 无影 web 指纹识别（TscanPlus `url_scan`，操作手册 `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`）：
+  导入域名/IP 清单批量**探活+指纹检测**一步完成，存活与技术栈直接进台账。
+- `whatweb -a 3 <url>` 组件/CMS/框架；`httpx -tech-detect`；favicon hash（MMH3）跨站同款比对。
 - 响应头 `Server` / `X-Powered-By` / `Set-Cookie`；报错页特征；JS 依赖栈。
 - 落到 `指纹识别` sheet（结构见 `references/table-structure.json`）：`target/ip/type/system/fingerprint/favicon_hash/note`。
 
 ### 6.3 扫端口 / 摸服务
-- 全端口：`naabu -p -`（离线加 `-auth=false`；无管理员时自动降级 CONNECT，见 `references/00-tools-manual.md` §2.6）。
+- 全端口：tscanplus MCP `ip_scan`（`ports="1-65535"`）；本机 naabu 已删除，勿再调用；无 MCP 时退回 `nmap -p 1-65535 -sV`（慢）。
 - 服务版本：`nmap -sV -Pn -T3 --top-ports 1000 <ip>`（仅授权范围；`-T3` 避免漏端口/被封）。
 - 落到 `端口服务` sheet（结构见 `references/table-structure.json`）：`url/ip/port/protocol/service/version/state/source`。
 
 ### 6.4 查人 / 查组织
-- 组织：天眼查 MCP（`tyc-mcp` 连接器）/ 爱企查 / 小蓝本 → 股权树、子公司、ICP 主体。
+- 组织：爱企查 / 天眼查网页 / 小蓝本 → 股权树、子公司、ICP 主体（`tyc-mcp` 未在本机注册，不可用）。
 - 人员：目标官网/招聘/备案邮箱；授权内的泄露核查；落到 `社工线索` sheet（结构见 `references/table-structure.json`）：`dim/type/name/role/related/source`。
 
 ### 6.5 供应链发散
 - `references/06-supply-chain.md`：支撑单位、招标公告、同类站点、源码获取链。
 
-## 7. 输出格式（MD 摘要报告 + 表格文件）
+## 7. 输出格式（实战交付三件套）
 
-阶段 7 的最终交付是**两份文件**，由**三脚本链路**产出——**xlsx 的唯一渲染引擎是 `gen_ledger_v2.py`（schema 驱动）**：
+阶段 7 的最终交付是**三件套产物**（`report.xlsx` + `report.targets.csv` + `report.md`），由**统一管线链路**产出——**xlsx 的唯一渲染引擎是 `gen_ledger_v2.py`（schema 驱动）**：
 
 ```
-原始结果.json ──convert_to_std_v2.py──▶ mapped.json ──gen_ledger_v2.py──▶ 表格文件.xlsx
-   (英文 key)     标准化/字段映射/派生队列   (中文 sheet 名)                  (唯一 xlsx 正路)
-                    └──── infogather_report.py：编排以上两步 + 写 MD 摘要 ────┘
+原始结果.json ──convert_to_std_v2.py──┬──▶ mapped.json ──gen_ledger_v2.py──▶ 全景台账.xlsx (11 sheets)
+   (英文 key)                          │      (中文 sheet 名)                  (唯一 xlsx 正路)
+                                       └──▶ targets.csv (原子 13 列实战目标流转表，面向自动化调度)
+                    └──── infogather_report.py：一键编排以上全流程 + 输出 report.md 摘要 ────┘
 ```
 
-1. **表格文件（xlsx）**：结构严格遵循 `references/table-structure.json`，共 11 个 Sheet——
+1. **全景资产台账（xlsx）**：结构严格遵循 `references/table-structure.json`，共 11 个 Sheet——
    `概览`(key-value 汇总) / `股权结构` / `域名资产` / `IP资产` / `URL资产` / `系统资产` / `应用资产`(小程序·APP·公众号等非 web 资产) / `指纹识别` / `端口服务` / `种子队列` / `社工线索`。
    **列名 / 列序 / Sheet 顺序全部由 schema 决定，渲染脚本不硬编码**——改结构只动 JSON 一处。
    渲染时对 `enum_ref` 列做枚举合规校验（越界只告警、不阻断）。
-   `系统资产` / `种子队列` 是**给下游渗透阶段的交接容器**：系统资产 按同皮聚类回填，
+   `系统资产` / `种子队列` 是**给下游阶段的交接容器**：系统资产 按同皮聚类回填，
    种子队列 由 `convert_to_std_v2.py` 从 urls+domains 派生（host:port 去重，不可达即判废）。
    字段映射见 `references/08-report-format.md`，**字段名大小写敏感、必须严格匹配**。
-2. **MD 摘要报告**：简洁直观，包含（a）使用的工具清单、（b）资产搜集统计（各类型数量 + 合计）、
-   （c）对上述表格文件的引用与 Sheet 说明、（d）"待深入"——下一步建议（来自 `todos`）。
+2. **标准实战目标流转表（targets.csv）**：原子级、零依赖、扁平化清单（13 列标准字段：`target_id`, `host`, `port`, `scheme`, `url`, `ip`, `domain`, `service`, `title`, `stack`, `accessible`, `priority`, `source`）。内置核心资产判定 (`P0-核心业务`) 与同皮泛解析集群抑制机制 (`P3-同皮已覆盖`)，采用 `utf-8-sig` 编码，面向下游任务调度流水线与自动化测试直接消费，支持单系统独立闭环。
+3. **MD 摘要报告（report.md）**：简洁直观，包含（a）使用的工具清单、（b）资产搜集统计（各类型数量 + 合计）、（c）交付三件套说明、（d）实战目标流转概况、（e）"待深入"——下一步建议（来自 `todos`）。
 
 JSON 顶层 key 必须严格匹配：`equity` / `domains` / `ips` / `urls` / `systems` / `apps` / `fingerprints` / `ports` / `queue` / `social`
 （`systems`/`apps`/`queue` 可省略，脚本会自行派生 `queue`）；`meta.tools` 记录工具清单；`todos` 仅进 MD 报告，不进表格。
 
 ```bash
-# 【推荐】一步出两份文件：infogather_report.py 编排 convert + gen_ledger_v2 并写 MD
+# 【推荐】一键产出三件套文件：infogather_report.py 编排 convert + gen_ledger_v2 并生成 targets.csv + MD
 python scripts/infogather_report.py --target "目标名" --input data.json --output report.xlsx \
-    --tools "Hunter鹰图,crt.sh,naabu,nmap"
+    --tools "Hunter鹰图,crt.sh,tscanplus-ip_scan,nmap"
+#   自动生成同名 report.xlsx、report.targets.csv 与 report.md
 #   加 --dump-mapped 可落盘中间产物 report.mapped.json（排障/复现）
 
 # 分步调用（调试或复用中间产物时）
-python scripts/convert_to_std_v2.py --input data.json --output mapped.json     # 原始 → mapped
+python scripts/convert_to_std_v2.py --input data.json --output mapped.json --export-csv targets.csv  # 原始 → mapped + targets.csv
 python scripts/gen_ledger_v2.py --schema references/table-structure.json \
     --input mapped.json --output report.xlsx --target "目标名"                  # mapped → xlsx
 
 # Quake 多个细分查询合并去重后导出
 python scripts/quake_export.py --merge domain_raw.json cert_raw.json --target "目标名" --output report.xlsx
 
-# Hunter API 直接测绘（需设 HUNTER_API_KEY 或传 --key）
+# Hunter API 直接测绘（通过环境变量 HUNTER_API_KEY 或 --key 参数鉴权）
 python scripts/hunter_qianxin.py search 'domain="xxx.com"' --size 20 --export
 ```
 
 ## 8. 参考文件与子技能
 
 ```
-install.ps1                      工具箱一键部署（9 件套 → <TOOLS_ROOT>）
-
 references/
-  00-tools-manual.md             ★ 工具链手册（9 件套：安装/命令/参数/坑）
   01-distill-notes.md            蒸馏取舍与来源记录
   02-seed-collection.md          三件套采集方法链（子域/端口/目录）
   03-expansion-methodology.md    资产展开 9 维度 + 六阶段
@@ -256,16 +251,16 @@ references/
   09-fingerprint.md              认指纹方法与工具
   10-port-service.md             扫端口 / 摸服务方法
   11-search-engine-dorks.md      搜索引擎 dork 速查（报错站救活 + 倾向参数）
+  12-local-tools.md              本地工具速查（<TOOLS_ROOT>/02_AssetScan 路径+命令+坑）
   13-multitype-assets.md         🔴 全资产类型覆盖（web/小程序/APP/公众号/开放接口/邮箱/云存储… 各类型搜集方法 + 自检清单）
 
 platform-skills/
-  fofa-api/SKILL.md              FOFA 日卡 API（Key 走环境变量，勿硬编码）
-  fofoapi/SKILL.md               FOFA 第三方兼容代理 fofoapi.com（可选线，需自备 Key）
-  hunter-qianxin/SKILL.md       奇安信 Hunter（API 脚本 + Chrome MCP 导航）
-  quake360/SKILL.md              360Quake（导航/JS fetch/细分拼凑/导出）
+  fofoapi/README.md               FOFA 第三方兼容代理 fofoapi.com（主用线，Key 已内置）
+  hunter-qianxin/README.md       奇安信 Hunter（API 脚本 + Chrome MCP 导航）
+  quake360/README.md              360Quake（导航/JS fetch/细分拼凑/导出）
 
 scripts/
-  fofa_api.py / hunter_qianxin.py / quake_export.py
+  hunter_qianxin.py / quake_export.py
   convert_to_std_v2.py          原始结果 JSON → mapped JSON（中英字段映射 + 派生队列 + schema 漂移校验）
   gen_ledger_v2.py              mapped JSON → xlsx（schema 驱动，**唯一 xlsx 渲染正路**）
   infogather_report.py          编排器：convert_to_std_v2 → gen_ledger_v2 → xlsx + MD 摘要

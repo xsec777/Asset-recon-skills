@@ -51,10 +51,20 @@
 - 开放接口：小程序 request 合法域名、公众号服务器配置 URL、开放平台应用（微信/支付宝/政务云）。
 - 侦察阶段统一以「**应用 + 其后端域名**」形式登记。
 
-### 2.4 邮箱 / 协作 / 云存储
-- `dig MX <域名>` → 邮件服务商（腾讯企业邮 / 网易 / 阿里 / Coremail / 微软 365 等），登记为资产面。
-- 云存储桶：`单位名` + `oss / obs / cos / s3 / bucket` 关键词；结合证书与公开 JS 残留
-  （**读 JS 属渗透阶段**，侦察阶段以证书 / 搜索引擎侧写为界）。
+### 2.4 邮箱 / 协作 / 云存储（对象存储 Bucket）
+- **邮箱资产**：`dig MX <域名>` → 识别邮件提供商（腾讯企业邮 / 阿里企业邮 / 网易企业邮 / Coremail / Exchange / 微软 365），登记入账。
+- **云原生对象存储（Bucket）规范识别**：
+  1. **常见国内云命名模式**：
+     - 阿里云 OSS：`<bucket>.oss-cn-<region>.aliyuncs.com`
+     - 腾讯云 COS：`<bucket>.cos.<region>.myqcloud.com`
+     - 华为云 OBS：`<bucket>.obs.<region>.myhuaweicloud.com`
+     - 七牛云 Kodo：`<bucket>.qiniucdn.com` 或 `*.bkt.clouddn.com`
+     - AWS S3：`<bucket>.s3.<region>.amazonaws.com`
+  2. **发现途径**：单位英文名/缩写/系统代号 + 前缀后缀字典；从前端 JS、微信小程序解包代码、公开文档中正则匹配云域名。
+  3. **存活快速状态码探测（仅探测公开性，不越权改动）**：
+     - `200 OK`（含 XML 列举）：公开可读写或未授权遍历，高危资产；
+     - `403 Forbidden`：存储桶确认存在但配置私有鉴权，标记入账；
+     - `404 Not Found`：存储桶不存在，丢弃防误报。
 
 ### 2.5 证书 / IP / ASN（已有，见 05）
 - crt.sh / FOFA `cert=` 反查；ASN 与 C 段归并反哺子域清单。

@@ -17,7 +17,7 @@ gen_ledger_v2.py —— schema 驱动的综合资产台账生成器（v2.0 / 唯
 
 用法:
   python gen_ledger_v2.py --schema <table-structure.json> --input <mapped.json> \
-        --output <out.xlsx> --target <目标名> [--tools "Hunter鹰图,crt.sh,naabu,nmap"]
+        --output <out.xlsx> --target <目标名> [--tools "Hunter鹰图,crt.sh,tscanplus-ip_scan,nmap"]
 
   # 作为模块被 infogather_report.py 复用
   import gen_ledger_v2 as ledger
@@ -41,7 +41,7 @@ THIN = Side(style="thin", color="B4C6E7")
 BORDER = Border(left=THIN, right=THIN, top=THIN, bottom=THIN)
 ALT_FILL = PatternFill("solid", fgColor="D6E4F0")
 
-DEFAULT_TOOLS_LABEL = "asset-recon skill + gen_ledger_v2（schema 驱动）"
+DEFAULT_TOOLS_LABEL = "recon skill + gen_ledger_v2（schema 驱动）"
 
 
 def load_schema(p):

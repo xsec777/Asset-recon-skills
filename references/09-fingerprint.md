@@ -18,11 +18,11 @@
 > 同皮合并要用到 favicon 哈希：把每次算出的 hash 一并写进 `指纹识别` sheet 的 `favicon_hash` 列（见 `table-structure.json`）。
 
 ```bash
-# 通用技术栈（httpx，速度快；见 00-tools-manual.md §2.4）
-httpx -u https://target.com -tech-detect -status-code -title -web-server
+# 综合指纹（组件/CMS/框架/版本）
+whatweb -a 3 https://target.com
 
-# 重点系统指纹（EHole：OA/VPN/Weblogic 等；见 00-tools-manual.md §2.5）
-EHole_windows_amd64.exe finger -u https://target.com
+# 技术栈探测（httpx，速度快）
+httpx -u https://target.com -tech-detect -status-code -title -web-server
 
 # favicon 同款比对（MMH3 hash）
 # 计算：python -c "import mmh3,codecs,base64; print(mmh3.hash(base64.b64decode(...)))"
@@ -39,7 +39,7 @@ curl -sI https://target.com          # Server / X-Powered-By / Set-Cookie
 - `target`：域名或 URL
 - `fingerprint`：识别依据（如 `<meta name="generator" content="WordPress">`、响应头 `Server: nginx/1.21`）
 - `favicon_hash`：favicon 的 MMH3/md5 哈希，同皮判定四要素之一
-- `source`：httpx / EHole / favicon / 响应头（写进 `note`，schema 无独立 source 列）
+- `source`：whatweb / httpx / favicon / 响应头（写进 `note`，schema 无独立 source 列）
 
 ## 4. 注意事项
 

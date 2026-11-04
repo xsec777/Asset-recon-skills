@@ -6,14 +6,14 @@
 
 | 维度 | Quake（360） | FOFA | Hunter（奇安信） |
 |---|---|---|---|
-| 操作方式 | Chrome MCP 导航 / 页面内 JS fetch | Python API（日卡 Key） | Chrome MCP 导航 |
-| 认证 | 浏览器 Cookie（自动继承） | API Key（200 次/日） | 浏览器登录态 |
+| 操作方式 | Chrome MCP 导航 / 页面内 JS fetch | 第三方 API / MCP（fofoapi.com） | Chrome MCP 导航 |
+| 认证 | 浏览器 Cookie（自动继承） | Key（单参数免 email） | 浏览器登录态 |
 | 数据量限制 | API 最大 100 条/次；导航页不限 | 最大 10000 条/次 | 500 积分/天，页面查看不限 |
 | 核心特色 | **cert 反查数据全**；导航页可见非 HTTP 端口 | 可全量导出；Web 指纹领先 | **ICP 备案信息**；域名资产聚合 |
 | 非 HTTP 端口 | ✅ 导航可见（Redis/MongoDB/SSH） | ❌ | ❌ |
-| 推荐顺序 | ⭐ **先跑** | 补充 | 交叉验证 |
+| 推荐顺序 | 补充（证书/非 HTTP 面） | ⭐ **主用（先跑）** | 交叉验证 |
 
-> 单工具必有遗漏，**Quake + FOFA + Hunter 三源互补最佳**。subfinder / crt.sh 免费工具先跑。
+> 单工具必有遗漏，**FOFA + Quake + Hunter 三源互补最佳**。Subfinder / DNSDumpster 免费工具先跑。
 
 ## 2. Quake 精度分级（A/B/C/D，实战验证）
 
@@ -34,7 +34,7 @@
 判断标准：
   命中 IP 数 ≤ 10 且 标题全部指向目标  → body 结果可信 ✅
   命中 IP 数 > 50 且 标题混杂无关内容   → body 结果误报 ❌
-实战：domain:"heatingpay.cn"=0条；body:"heatingpay"=168条/203.0.113.12（单IP承载27+系统）✅
+实战：domain:"heatingpay.cn"=0条；body:"heatingpay"=168条/124.95.129.105（单IP承载27+系统）✅
 ```
 
 ## 3. Quake API 硬限制（实测）
@@ -70,28 +70,28 @@
 | 图标 | — | `icon_hash="xxx"` | `web.icon="md5hash"` |
 | 端口 | URL 参数 | `port=443` | `port=443` |
 
-**网段扩面打法**（IP 资产归并成段后反哺，见 `02-seed-collection.md` §2.5）：把收集到的 IP
+**网段扩面打法**（IP 资产归并成段后反哺，见 `02-seed-collection.md` §2.5）：把收集到的 IP 用无影等工具
 聚合成网段，再按段查空间引擎捞同段存活域名资产，FOFA 加 `is_domain=true` 只留域名解析资产：
 
 ```
-ip="198.51.100.0/24" && is_domain=true
-ip="198.51.100.0/24"
+ip="69.197.157.0/24" && is_domain=true
+ip="69.197.157.1/20"
 ```
 
-> ⚠️ **线路差异**：`is_domain` 仅官方 FOFA 支持；**第三方 fofoapi 主用线不支持**（打过去无效）——
-> 本线网段查询直接 `ip="x.x.x.0/24"`，存活过滤交给 httpx 后处理。FOFA 线路选型与完整差异清单见
-> `platform-skills/fofoapi/SKILL.md`（第三方线，Key 走环境变量 `FOFOA_API_KEY`）。
+> ⚠️ **语法注意**：第三方 fofoapi 统一线不支持 `is_domain`；
+> 网段查询直接 `ip="x.x.x.0/24"`，存活过滤交给 httpx 后处理。完整说明见
+> `platform-skills/fofoapi/README.md`（Key 已内置，亦可由宿主环境变量注入）。
 
 ## 5. 操作铁律（三平台共用）
 ```
-1. 所有调用必须在已登录浏览器页面执行
-2. 绝不用 chrome_network_request（不带 Cookie，返回空）
+1. 所有调用必须在已登录浏览器页面执行（API 方式除外）
+2. 绝不用裸网络请求（不带 Cookie，返回空）；浏览器内取证用 `list_network_requests` / `get_network_request`
 3. 绝不用硬编码 Authorization（每会话 token 不同，写死必失败）
 4. JS fetch 必须 credentials:'include'
-5. 先 get_windows_and_tabs 找已有标签页，避免重复开
-6. FOFA 配额 200 次/日：每次 size<=50，先 title!="-" 过滤再搜，不 body 搜
+5. 先 `list_pages` 找已有标签页，避免重复开
+6. FOFA 第三方线按量扣费：先 title!="-" 过滤再搜，禁对大公司 body 搜
 7. Hunter 500 积分/天：搜索不限次，导出消耗积分；search 参数 base64，直接搜索框输入更简单
 8. Quake 导航方案最稳（看全端口）；JS fetch 仅作结构化 JSON 补充
 ```
 
-> 各平台完整操作手册见 `platform-skills/fofa-api`、`platform-skills/hunter-qianxin`、`platform-skills/quake360` 三个子技能。
+> 各平台完整操作手册见 `platform-skills/fofoapi`、`platform-skills/hunter-qianxin`、`platform-skills/quake360`。

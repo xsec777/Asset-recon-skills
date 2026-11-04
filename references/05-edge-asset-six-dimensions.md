@@ -30,7 +30,7 @@ certutil -hashfile favicon.ico md5
 # FOFA 搜索
 icon_hash="-1588080585"
 # Hunter 搜索
-web.icon=="00000000000000000000000000000000"
+web.icon=="7f5e5f59ad32f86a36fe0ac4a9e62ed4"
 # 在线工具
 https://favicon-hash.kmsec.uk/
 ```
@@ -45,7 +45,7 @@ body="单位名"        # Hunter / FOFA → 发现供应链违规搭建
 ## 维度 5：WhoIS 反查
 ```
 注册人 / 注册邮箱反查 → 关联其他域名
-domain.registrant_email=="admin@example.com"   # Hunter 语法
+domain.registrant_email=="admin@domains.microsoft"   # Hunter 语法
 ```
 用途：同一注册人/邮箱注册的多个域名，常属同一批人或同一套运维习惯。
 

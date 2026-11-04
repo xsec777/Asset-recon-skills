@@ -8,7 +8,7 @@ quake_export.py — Quake 原始数据 → xlsx 导出管线
   python quake_export.py --input quake_raw.json --target "目标名" --output report.xlsx
 
   # 2. 合并多个搜索词的结果再导出
-  python quake_export.py --merge data_target.json data_cert.json --target "目标名" --output report.xlsx
+  python quake_export.py --merge data_kfc.json data_cert.json --target "目标名" --output report.xlsx
 
 字段映射: 见 references/08-report-format.md 的 10 sheet 契约
          （equity / domains / ips / urls / systems / fingerprints / ports / queue / social）

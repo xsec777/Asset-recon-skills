@@ -34,10 +34,12 @@
 - 公司名 → 查出**备案号** + 备案域名/网站，顺带覆盖**小程序、APP** 备案记录。
 - 拿到备案号后再反查搜索引擎（备案号是强关联键，比公司名搜索噪声小得多），导出域名。
 
-**③ 一体化资产平台（可选）**
-- **多搜索引擎聚合**：一次跑多个搜索引擎并统一导出域名资产，省去逐平台手工查询，覆盖面与效率双收。
-- 企业关联资产爬取（备案、子公司、微信公众号、小程序等）：可用一体化平台（如无影 / TscanPlus 体系）
-  按其 MCP/CLI 手册接入，域名 / 公司名 → 备案、子域、历史 IP、企业信息，不必另装 ENScan。
+**③ 无影（TscanPlus，含 MCP）**
+- **多搜索引擎聚合**功能：一次跑多个搜索引擎并统一导出域名资产，省去逐平台手工查询，覆盖面与效率双收。
+- 企业关联资产爬取（备案、子公司、微信公众号、小程序等）统一走**无影 MCP**（`info_scan`：域名/公司名 →
+  备案、子域、历史 IP、企业信息），不必另装 ENScan。
+- 无影 = TscanPlus 体系（GUI 与 MCP/CLI 共享 `config.yaml`/`config.db`），MCP/CLI 操作手册：
+  `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`（宿主已注册 `tscanplus` 技能）。
 
 **④ 汇总去重**
 - 各源结果整理后与本节后续收集到的站点域名**合并去重**，形成初始主域清单，再喂给 §1 子域名合查与三平台测绘。
@@ -52,7 +54,7 @@
 
 **证书透明度日志（CT Log）**
 - crt.sh（`https://crt.sh/?q=%.target.com`）、Censys、Google CT、Entrust 等。
-- **本地 crt.sh 工具**（`references/00-tools-manual.md` §2.3，4 源并行、无 key、单二进制，比网页查询更快且可管道给 httpx）。优先用本地版，网页查询作兜底。
+- **本机已装本地版 crt.sh**：`<TOOLS_ROOT>/crt.sh/crt.sh.exe`（4 源并行、无 key、单二进制，比网页查询更快且可管道给 httpx）。优先用本地版，网页查询作兜底。
   ```bash
   <TOOLS_ROOT>/crt.sh/crt.sh.exe -d target.com -f json -o crtsh.json
   <TOOLS_ROOT>/crt.sh/crt.sh.exe -d target.com -q | <TOOLS_ROOT>/httpx/httpx.exe -silent
@@ -84,9 +86,10 @@
 
 - **工具**
   - `subfinder`：被动聚合为主，速度快。
-  - `OneForAll`：字典爆破 + 聚合源，综合型，覆盖最全。
-  - `crt.sh`：证书透明日志，被动补漏。
-  - 三者互补，全跑取并集；安装与命令见 `00-tools-manual.md` §2.1–§2.3。
+  - `amass`：主动（字典+暴力+排列组合）+ 被动，覆盖最全但慢。
+  - `oneforall`：综合型，内置大量接口。
+  - `dnsx` / `puredns`：解析验证、去泛解析、通配符识别。
+  - 本机已装工具的路径与命令速查见 `12-local-tools.md`。
 - **字典策略（质量决定上限）**
   - 通用字典（开源大词表：dimensions、dnspop、shubs 等）。
   - 行业/目标定制字典：从已发现子域的命名规律反推（如 `env.service`、`region-app`、`app-XX`）。
@@ -95,7 +98,7 @@
 
 ### 1.3 后处理（必须做，否则带噪声进阶段 2）
 
-1. **解析验证**：只保留能解析到 IP 的子域（OneForAll 自带 DNS 解析验证；也可单独做批量 DNS 解析，见 `scripts/infogather_dns.ps1`），剔除空响。
+1. **解析验证**：只保留能解析到 IP 的子域（dnsx），剔除空响。
 2. **泛解析处理**：对随机子域（如 `asdfzxcv.target.com`）探活，若也解析成功即存在通配符，
    需把"任意子域都返回同一 IP"的噪声剔除，避免误判真实资产。
 3. **IP 集合收集**：每个子域解析出的 A/AAAA 记录汇总成 IP 清单，进入端口扫描阶段。
@@ -109,7 +112,7 @@
 2. **空间引擎**：FOFA/Quake/Hunter 按主域查询的子域结果（`domain="target.com"`）。
 3. **两路合并去重**后再进 §1.3 后处理（解析验证/去泛解析/IP 集合）。
 
-> 也可用一体化平台（如无影 / TscanPlus）的 `subdomain_scan`（字典+可选 API）作为补充路数。
+> 也可用无影（TscanPlus）`subdomain_scan`（字典+可选 API）作为补充路数，操作见 `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`。
 
 ---
 
@@ -123,9 +126,9 @@
 
 ### 2.2 工具链与流程
 
-- **全端口高速扫描**：`naabu` 先打全端口，快速拿到「开放端口列表」。
-  - 示例：`naabu -host <target> -p - -rate 500 -o open_ports.txt`
-- **服务/版本识别**：对 naabu 产出的开放端口用 `nmap -sV -sC` 做精细识别，拿 banner 与中间件类型。
+- **全端口高速扫描**：tscanplus MCP `ip_scan` 先打全端口，快速拿到"开放端口列表"（naabu 已从本机删除）。
+  - 示例：`mcp__tscanplus__ip_scan(target="<target>", ports="1-65535", thread=600)`
+- **服务/版本识别**：对端口发现结果用 `nmap -sV -sC` 做精细识别，拿 banner 与中间件类型。
   - 示例：`nmap -sV -sC -p <open_ports> <target> -oA nmap_out`
 - **UDP 补扫**：对关键主机（尤其是内网/攻防演练段）补 `nmap -sU`，重点 SNMP 161、mDNS 5353、服务发现端口。
 - **HTTP 探测**：对每个开放端口跑 `httpx`，识别是否 Web 服务、拿 title/server/技术栈，
@@ -147,15 +150,15 @@
 
 端口/测绘拿到的零散 IP 资产不要止于点，先归并成段、再反哺回空间引擎扩面：
 
-1. **归并网段**：把各手法收集到的 IP 资产聚合成 IP 网段（C 段/20 段）。
+1. **归并网段**：把各手法收集到的 IP 资产丢进无影等工具的"资产整理"功能，自动聚合成 IP 网段（C 段/20 段）。
 2. **空间引擎按段扩面**——目标在网段里往往不止一台暴露资产，FOFA 示例：
    ```
-   ip="198.51.100.0/24" && is_domain=true
-   ip="198.51.100.0/24"
+   ip="69.197.157.0/24" && is_domain=true
+   ip="69.197.157.1/20"
    ```
    `is_domain=true` 只留有域名解析的存活资产，直接捞出同段更多域名资产。
    ⚠️ `is_domain` 仅官方 FOFA 支持，**第三方 fofoapi 主用线不支持**——本线直接 `ip="x.x.x.0/24"`，
-   存活过滤交给 httpx 后处理（差异清单见 `platform-skills/fofoapi/SKILL.md`）。
+   存活过滤交给 httpx 后处理（差异清单见 `platform-skills/fofoapi/README.md`）。
 3. **归属闸（轻量快筛，默认同靶标）**：同段资产大概率同靶标——反查结果**默认收账**（source 记 `ip-reverse`），
    只做一眼级轻校验（ICP / 证书主体 / 标题指纹）：命中目标主体或无明显反证 → 直接进台账照测；
    仅**明显第三方**（云厂商控制台、无关大厂、公共组件）→ 标「疑似-待确认」只记录不探测。
@@ -232,7 +235,7 @@ IP / CIDR
 ```csv
 asset_id,type,host,port,service,version,title,tech,fingerprint,source
 # type: subdomain | ip | url | path
-# source: crtsh,fofa,subfinder,naabu,nmap,httpx,ffuf,...
+# source: crtsh,fofa,subfinder,tscanplus-ip_scan,nmap,httpx,ffuf,...
 ```
 
 - `fingerprint` 字段（title + favicon hash + 响应头组合 + 报错页特征）是阶段 2.3 去重与

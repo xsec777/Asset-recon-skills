@@ -4,7 +4,7 @@
   "based_on": "v2.0（10 sheet）；v2.1 新增「应用资产」sheet（小程序/APP/公众号等非 web 资产，全资产类型覆盖铁律）",
   "domain_model": "SRC 资产侦察台账：以企业为主体，归集其股权结构、域名/IP/URL 互联网暴露面，以及指纹、端口服务、社工线索，**以及非 web 应用资产（小程序/APP/公众号/企业微信/快应用/H5）**。**纯信息搜集，不含任何漏洞验证/利用字段。** v2 在 v1 基础上对齐下游渗透工作流：新增「系统资产」（补上原表缺失的系统层，作同皮合并依据）与「种子队列」（四态台账，支撑断点续跑），统一 host:port 为去重键，并保留 来源sheet+来源行号 用于覆盖率回溯。系统资产 由聚类回填；种子队列 可由资产数据机械投影，两表均可初始为空壳。v2.1 再补「应用资产」——贯彻「全资产类型覆盖」：凡归属单位的资产（web 与非 web）一律入账。",
   "reusable": true,
-  "upstream": "asset-recon（资产侦察产出）",
+  "upstream": "recon（资产侦察产出）",
   "downstream": "下游渗透阶段（锁面/自由跳渗透）",
   "type_vocabulary": {
     "text": "任意文本",
@@ -338,7 +338,7 @@
           "type": "enum",
           "nullable": true,
           "description": "资产归属主体",
-          "example": "示例科技有限公司"
+          "example": "北京小锋科技有限公司"
         },
         {
           "name": "IP",
@@ -347,7 +347,7 @@
           "type": "ip",
           "nullable": false,
           "description": "子域解析到的 IP",
-          "example": "203.0.113.10"
+          "example": "101.227.22.135"
         },
         {
           "name": "来源",
@@ -390,7 +390,7 @@
           "type": "ip",
           "nullable": false,
           "description": "目标 IP",
-          "example": "203.0.113.10"
+          "example": "101.227.22.135"
         },
         {
           "name": "关联域名",
@@ -424,7 +424,7 @@
           "type": "enum",
           "nullable": false,
           "description": "资产归类",
-          "example": "Hunter发现/示例科技有限公司"
+          "example": "Hunter发现/北京小锋科技有限公司"
         },
         {
           "name": "来源",
@@ -449,7 +449,7 @@
           "type": "url",
           "nullable": false,
           "description": "完整 URL（含 scheme+host+port）",
-          "example": "http://203.0.113.10:8880"
+          "example": "http://101.227.22.135:8880"
         },
         {
           "name": "响应状态",
@@ -466,7 +466,7 @@
           "index": 3,
           "type": "text",
           "nullable": true,
-          "description": "回填：该系统聚类结果（关联 系统资产.系统ID）；asset-recon 阶段留空"
+          "description": "回填：该系统聚类结果（关联 系统资产.系统ID）；recon 阶段留空"
         },
         {
           "name": "可访问性",
@@ -485,7 +485,7 @@
           "type": "ip",
           "nullable": false,
           "description": "对应 IP",
-          "example": "203.0.113.10"
+          "example": "101.227.22.135"
         },
         {
           "name": "来源",
@@ -511,7 +511,7 @@
     "系统资产": {
       "type": "table",
       "description": "系统层（原表缺失，本版新增）。一行一个「系统」= 一个同皮组。指纹识别为空时，由 agent 以 host:port 为原子现场聚类回填（title + Server + favicon 哈希 + 登录页特征）。同皮组内只挖代表，其余标「同皮已覆盖」。",
-      "generated_by": "系统聚类（asset-recon 若有指纹列可直接分组；否则由下游渗透 agent 现场抓取回填）",
+      "generated_by": "系统聚类（recon 若有指纹列可直接分组；否则由下游渗透 agent 现场抓取回填）",
       "columns": [
         {
           "name": "系统ID",
@@ -544,7 +544,7 @@
           "type": "text",
           "nullable": false,
           "description": "该组代表入口，去重键原子",
-          "example": "203.0.113.10:8880"
+          "example": "101.227.22.135:8880"
         },
         {
           "name": "成员数",
@@ -702,7 +702,7 @@
     },
     "指纹识别": {
       "type": "table",
-      "description": "Web 指纹识别结果（httpx/EHole/favicon 等）。填了可直接给「系统资产」做同皮合并；空壳则由 agent 现场抓。",
+      "description": "Web 指纹识别结果（whatweb/httpx/EHole 等）。填了可直接给「系统资产」做同皮合并；空壳则由 agent 现场抓。",
       "columns": [
         {
           "name": "URL",
@@ -847,7 +847,7 @@
           "type": "text",
           "nullable": false,
           "description": "去重键/原子；台账计数只认这一列",
-          "example": "203.0.113.10:8880"
+          "example": "101.227.22.135:8880"
         },
         {
           "name": "系统ID",
@@ -1053,7 +1053,7 @@
     "provenance": "种子队列每行必须带 来源sheet + 来源行号，缺则无法回溯覆盖率",
     "queue_states": "四态：待办 / 进行中 / 已挖透 / 同皮已覆盖 / 判废（判废必带原因）",
     "same_template": "同皮判定四要素：title + Server + favicon 哈希 + 登录页特征；指纹识别为空时由 agent 现场聚类写回 系统资产",
-    "scope_boundary": "本包只做信息搜集：系统资产 由指纹/聚类回填（title + Server + favicon 哈希 + 登录页）；种子队列 的 终态/判废原因 可由资产数据机械投影（不可达即判废），但「已出漏洞数」属下游渗透阶段产物——asset-recon 恒写 0，不产出任何漏洞内容。",
+    "scope_boundary": "本包只做信息搜集：系统资产 由指纹/聚类回填（title + Server + favicon 哈希 + 登录页）；种子队列 的 终态/判废原因 可由资产数据机械投影（不可达即判废），但「已出漏洞数」属下游渗透阶段产物——recon 恒写 0，不产出任何漏洞内容。",
     "queue_derivation": "脚本未收到 queue 键时自动派生：以 urls 为主、domains 补子域（默认端口 443/80），按 host:port 去重；可访问性 ∈ 公网不可达 / 需授权内网 → 终态=判废 + 原因，其余=待办"
   },
   "sec_pentest_alignment": {
