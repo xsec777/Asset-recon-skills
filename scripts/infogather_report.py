@@ -40,10 +40,11 @@ JSON 输入格式（顶层 key 必须严格匹配下表；字段名大小写敏�
       "ips":         [{"ip":"1.2.3.4","domain":"example.com","location":"北京","isp":"电信","type":"Hunter发现","source":"Hunter鹰图"}],
       "urls":        [{"url":"https://admin.example.com","status":"200 OK","system_id":"S-001","accessible":"公网可达","ip":"1.2.3.4","source":"DNS爆破","note":"⭐可深入"}],
       "systems":     [{"system_id":"S-001","group":"G-01","name":"后台管理","host_port":"admin.example.com:443","members":3,"title":"管理后台","server":"nginx","stack":"Vue + SpringBoot","login":"表单","unit":"目标公司","evidence":"title+Server","src_sheet":"URL资产","src_row":2}],
-      "fingerprints":[{"target":"admin.example.com","ip":"1.2.3.4","type":"CMS","system":"WordPress","fingerprint":"6.2","favicon_hash":"a3f5c1d2","note":"<meta generator>","source":"whatweb"}],
-      "ports":       [{"url":"https://admin.example.com","ip":"1.2.3.4","port":443,"protocol":"tcp","service":"https","version":"","state":"open","source":"nmap -sV"}],
+      "apps":        [{"type":"小程序","name":"示例助手","app_id":"wx0000000000000000","unit":"目标公司","domains":"api.example.com","channel":"微信","source":"微信搜一搜","note":""}],
+      "fingerprints":[{"target":"admin.example.com","ip":"203.0.113.10","type":"CMS","system":"WordPress","fingerprint":"6.2","favicon_hash":"a3f5c1d2","note":"<meta generator>"}],
+      "ports":       [{"url":"https://admin.example.com","ip":"203.0.113.10","port":443,"protocol":"tcp","service":"https","version":"","state":"open","source":"nmap -sV"}],
       "queue":       [{"host_port":"admin.example.com:443","system_id":"S-001","group":"G-01","src_sheet":"URL资产","src_row":2,"accessible":"公网可达","state":"待办","reject_reason":"","found":0,"last_op":""}],   # 可选，缺省自动派生
-      "social":      [{"dim":"组织","type":"子公司","name":"传胜供应链","role":"","related":"百胜中国","source":"爱企查"}],
+      "social":      [{"dim":"组织","type":"子公司","name":"示例供应链有限公司","role":"","related":"示例集团","source":"爱企查"}],
       "todos":       [{"priority":"⭐⭐⭐","action":"对发现的资产做资产展开与指纹聚类去重"}]   # 可选，仅进 MD 报告
     }
 
@@ -101,9 +102,10 @@ def infer_tools(data):
     return tools or ["未记录（请通过 --tools 或 meta.tools 补充）"]
 
 
-def generate_md(target, xlsx_path, data, tools, csv_path=None, csv_rows=None):
+def generate_md(target, xlsx_path, data, tools, csv_path=None, csv_rows=None, counts=None, md_path=None):
     """生成简洁直观的 MD 报告：工具清单 + 资产统计 + 三件套交付说明 + 目标流转概况 + 待深入建议"""
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    md_name = os.path.basename(md_path) if md_path else os.path.basename(os.path.splitext(xlsx_path)[0] + ".md")
     lines = []
     lines.append(f"# 资产侦察报告：{target}")
     lines.append("")
@@ -127,7 +129,7 @@ def generate_md(target, xlsx_path, data, tools, csv_path=None, csv_rows=None):
     lines.append("|---|---|")
     total = 0
     for sheet_name, key in STAT_LABELS.items():
-        n = len(data.get(key, []))
+        n = int(counts.get(sheet_name, 0)) if counts is not None else len(data.get(key, []))
         total += n
         lines.append(f"| {sheet_name} | {n} |")
     lines.append(f"| **合计** | **{total}** |")
@@ -138,10 +140,13 @@ def generate_md(target, xlsx_path, data, tools, csv_path=None, csv_rows=None):
     lines.append("")
     lines.append("本项目提供标准实战交付三件套：")
     lines.append("")
-    lines.append(f"1. **全景资产台账 (`{os.path.basename(xlsx_path)}`)**：遵循 `table-structure.json` 架构，含 11 个标准 Sheet（概览、股权结构、域名资产、IP资产、URL资产、系统资产、应用资产、指纹识别、端口服务、种子队列、社工线索），供人工全面审阅与汇报存档。")
+    idx = 1
+    lines.append(f"{idx}. **全景资产台账 (`{os.path.basename(xlsx_path)}`)**：遵循 `table-structure.json` 架构，含 11 个标准 Sheet（概览、股权结构、域名资产、IP资产、URL资产、系统资产、应用资产、指纹识别、端口服务、种子队列、社工线索），供人工全面审阅与汇报存档。")
+    idx += 1
     if csv_path:
-        lines.append(f"2. **标准实战目标流转表 (`{os.path.basename(csv_path)}`)**：原子级 13 列 CSV（`target_id`, `host`, `port`, `scheme`, `url`, `ip`, `domain`, `service`, `title`, `stack`, `accessible`, `priority`, `source`），面向自动化流水线、命令行过滤与下游任务调度，支持单系统闭环消费。")
-    lines.append("3. **执行摘要报告 (`report.md`)**：轻量级执行综述、资产宏观分布与待深入建议。")
+        lines.append(f"{idx}. **标准实战目标流转表 (`{os.path.basename(csv_path)}`)**：原子级 13 列 CSV（`target_id`, `host`, `port`, `scheme`, `url`, `ip`, `domain`, `service`, `title`, `stack`, `accessible`, `priority`, `source`），面向自动化流水线、命令行过滤与下游任务调度，支持单系统闭环消费。")
+        idx += 1
+    lines.append(f"{idx}. **执行摘要报告 (`{md_name}`)**：轻量级执行综述、资产宏观分布与待深入建议。")
     lines.append("")
 
     # 四、实战目标流转概况
@@ -199,7 +204,7 @@ def build_report(target, output_xlsx, data, tools, schema_path=SCHEMA_PATH,
     """编排：原始 JSON → 标准化 → schema 驱动渲染 xlsx → 导出 targets.csv → 生成 MD。
     返回 (xlsx, md, info)。
 
-    meta: 概览附加行，如 `{"目标 slug": "lixiang", "pentrack 库路径": "<数据根>/targets/lixiang/pentrack.db",
+    meta: 概览附加行，如 `{"目标 slug": "sample-target", "下游库路径": "<DATA_ROOT>/targets/sample-target/downstream.db",
     "项目 ID": "<12 位 hex>"}` —— 由下游阶段回填，用于把 xlsx 与本地专项库对上。
     """
     # 1) 标准化（含 queue 派生 + 中英字段映射 + schema 校验）
@@ -225,10 +230,14 @@ def build_report(target, output_xlsx, data, tools, schema_path=SCHEMA_PATH,
         info["targets_count"] = len(csv_rows)
         info["p0_count"] = sum(1 for r in csv_rows if r.get("priority") == "P0-核心业务")
 
-    # 3) MD 摘要
+    # 3) MD 摘要（传入 info["counts"] 保证派生「种子队列」计数一致）
     md_path = os.path.splitext(output_xlsx)[0] + ".md"
     with open(md_path, "w", encoding="utf-8") as f:
-        f.write(generate_md(target, output_xlsx, data, tools, csv_path=csv_path, csv_rows=csv_rows))
+        f.write(generate_md(
+            target, output_xlsx, data, tools,
+            csv_path=csv_path, csv_rows=csv_rows,
+            counts=info.get("counts"), md_path=md_path,
+        ))
 
     return output_xlsx, md_path, info
 
@@ -245,12 +254,13 @@ def main():
     parser.add_argument("--csv", default=None, help="指定导出的 targets.csv 路径（默认自动导出同名 .targets.csv）")
     parser.add_argument("--no-csv", action="store_true", help="禁用 targets.csv 导出")
     parser.add_argument("--meta", default=None,
-                        help="概览附加行 JSON（如 '{\"目标 slug\":\"lixiang\",\"项目 ID\":\"...\"}'）")
+                        help="概览附加行 JSON（如 '{\"目标 slug\":\"sample-target\",\"项目 ID\":\"...\"}'）")
     args = parser.parse_args()
 
     if not args.output:
         desktop = os.path.join(os.path.expanduser("~"), "Desktop")
-        safe = args.target.replace(" ", "_").replace("（", "").replace("）", "")[:20]
+        import re as _re
+        safe = _re.sub(r'[\\/:*?"<>|]+', "_", args.target.replace(" ", "_").replace("（", "").replace("）", ""))[:20]
         args.output = os.path.join(desktop, f"资产台账_{safe}_{datetime.now().strftime('%Y%m%d_%H%M')}.xlsx")
 
     data = load_json(args.input) if args.input else create_empty_template(args.target)
@@ -266,7 +276,7 @@ def main():
     # 概览附加行：JSON data.meta > CLI --meta（CLI 优先）
     meta = {}
     if isinstance(data, dict) and isinstance(data.get("meta"), dict):
-        for k in ("目标 slug", "pentrack 库路径", "项目 ID"):
+        for k in ("目标 slug", "下游库路径", "项目 ID"):
             if data["meta"].get(k):
                 meta[k] = data["meta"][k]
     if args.meta:

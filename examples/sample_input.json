@@ -1,0 +1,191 @@
+{
+  "meta": {
+    "tools": ["Hunter鹰图", "FOFA", "crt.sh", "httpx探活", "nmap"],
+    "目标 slug": "example-tech"
+  },
+  "equity": [
+    {
+      "level": "母公司",
+      "company": "示例科技有限公司",
+      "share": "100%",
+      "capital": "1000万人民币",
+      "person": "张某",
+      "date": "2020-01-15",
+      "insured": 120,
+      "website": "https://www.example.com",
+      "icp": "京ICP备XXXXXXXX号",
+      "emails": "contact@example.com",
+      "address": "示例市示例区示例路 1 号",
+      "source": "股权穿透"
+    }
+  ],
+  "domains": [
+    {
+      "root": "example.com",
+      "sub": "www.example.com",
+      "unit": "示例科技有限公司",
+      "ip": "203.0.113.10",
+      "source": "crt.sh",
+      "note": "官方网站",
+      "port": 443
+    },
+    {
+      "root": "example.com",
+      "sub": "admin.example.com",
+      "unit": "示例科技有限公司",
+      "ip": "203.0.113.20",
+      "source": "FOFA[fofoapi]",
+      "note": "统一管理后台",
+      "port": 443
+    },
+    {
+      "root": "example.com",
+      "sub": "api.example.com",
+      "unit": "示例科技有限公司",
+      "ip": "203.0.113.20",
+      "source": "Hunter鹰图",
+      "note": "开放 API 网关",
+      "port": 8443
+    }
+  ],
+  "ips": [
+    {
+      "ip": "203.0.113.10",
+      "domain": "www.example.com",
+      "location": "示例地区",
+      "isp": "示例运营商",
+      "type": "Web 服务器",
+      "source": "FOFA[fofoapi]"
+    },
+    {
+      "ip": "203.0.113.20",
+      "domain": "admin.example.com, api.example.com",
+      "location": "示例地区",
+      "isp": "示例运营商",
+      "type": "业务网关",
+      "source": "Hunter鹰图"
+    }
+  ],
+  "urls": [
+    {
+      "url": "https://www.example.com/",
+      "status": "200",
+      "system_id": "S-001",
+      "accessible": "公网可达",
+      "ip": "203.0.113.10",
+      "source": "httpx探活",
+      "note": "官网首页"
+    },
+    {
+      "url": "https://admin.example.com/",
+      "status": "200",
+      "system_id": "S-002",
+      "accessible": "公网可达",
+      "ip": "203.0.113.20",
+      "source": "FOFA[fofoapi]",
+      "note": "统一管理后台"
+    },
+    {
+      "url": "https://vpn.example.com/",
+      "status": "403",
+      "system_id": "S-003",
+      "accessible": "需授权内网",
+      "ip": "198.51.100.10",
+      "source": "Hunter鹰图",
+      "note": "VPN 入口"
+    }
+  ],
+  "systems": [
+    {
+      "system_id": "S-001",
+      "group": "G-01",
+      "name": "示例官网",
+      "host_port": "www.example.com:443",
+      "members": 1,
+      "title": "示例科技官网",
+      "server": "nginx",
+      "stack": "Vue",
+      "login": "无",
+      "unit": "示例科技有限公司",
+      "evidence": "title+Server",
+      "src_sheet": "URL资产",
+      "src_row": 2
+    },
+    {
+      "system_id": "S-002",
+      "group": "G-02",
+      "name": "统一管理后台",
+      "host_port": "admin.example.com:443",
+      "members": 1,
+      "title": "统一管理后台登录",
+      "server": "nginx",
+      "stack": "SpringBoot",
+      "login": "表单",
+      "unit": "示例科技有限公司",
+      "evidence": "title+Server+login",
+      "src_sheet": "URL资产",
+      "src_row": 3
+    }
+  ],
+  "apps": [
+    {
+      "type": "微信小程序",
+      "name": "示例服务助手",
+      "app_id": "wx0000000000000000",
+      "unit": "示例科技有限公司",
+      "domains": "api.example.com",
+      "channel": "微信",
+      "source": "微信搜一搜",
+      "note": "合成样例"
+    }
+  ],
+  "fingerprints": [
+    {
+      "target": "admin.example.com",
+      "ip": "203.0.113.20",
+      "type": "框架",
+      "system": "SpringBoot",
+      "fingerprint": "Actuator",
+      "favicon_hash": "00000000",
+      "note": "合成样例"
+    }
+  ],
+  "ports": [
+    {
+      "url": "",
+      "ip": "203.0.113.30",
+      "port": 22,
+      "protocol": "tcp",
+      "service": "ssh",
+      "version": "OpenSSH",
+      "state": "open",
+      "source": "nmap"
+    },
+    {
+      "url": "",
+      "ip": "203.0.113.30",
+      "port": 3306,
+      "protocol": "tcp",
+      "service": "mysql",
+      "version": "8.x",
+      "state": "filtered",
+      "source": "nmap"
+    }
+  ],
+  "social": [
+    {
+      "dim": "组织",
+      "type": "母公司",
+      "name": "示例科技有限公司",
+      "role": "",
+      "related": "example.com",
+      "source": "股权穿透"
+    }
+  ],
+  "todos": [
+    {
+      "priority": "⭐⭐",
+      "action": "核验公网可达系统的指纹、证书关联与暴露面（仅限授权信息搜集）"
+    }
+  ]
+}

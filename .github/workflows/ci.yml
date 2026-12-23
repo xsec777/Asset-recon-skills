@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Syntax check Python files
+        run: python -m py_compile scripts/*.py references/oneforall_setting.py tests/*.py
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+      - name: Smoke test 3-piece report generation
+        run: |
+          python scripts/infogather_report.py \
+            --target "Example Corp" \
+            --input examples/sample_input.json \
+            --output /tmp/ci_report.xlsx \
+            --tools "Hunter,FOFA,crt.sh,httpx,nmap"
+          test -f /tmp/ci_report.xlsx
+          test -f /tmp/ci_report.targets.csv
+          test -f /tmp/ci_report.md
+      - name: Check bash script syntax
+        run: bash -n scripts/ofa.sh
+      - name: Redaction & relative link check
+        shell: python
+        run: |
+          import re, sys
+          from pathlib import Path
+          from urllib.parse import unquote
+
+          root = Path(".")
+          secret_pats = [
+              re.compile(r'C:[\\/]+Users[\\/]+(?!Public\b|<)[^\\/\s"\'\)]+', re.I),
+              re.compile(r'ghp_[A-Za-z0-9]{20,}'),
+              re.compile(r'AKIA[0-9A-Z]{16}'),
+              re.compile(r'LTAI[A-Za-z0-9]{16,}'),
+              re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'),
+          ]
+          link_re = re.compile(r'!?\[[^\]]*\]\(([^)#]+)(?:#[^)]*)?\)')
+          inline_code_re = re.compile(r'`[^`]*`')
+          errors = []
+          for p in root.rglob("*"):
+              if ".git" in p.parts or not p.is_file():
+                  continue
+              if p.suffix.lower() not in (".md", ".py", ".ps1", ".sh", ".json"):
+                  continue
+              text = p.read_text(encoding="utf-8-sig", errors="strict")
+              for pat in secret_pats:
+                  for m in pat.finditer(text):
+                      errors.append(f"[SECRET] {p}: {m.group(0)}")
+              if p.suffix.lower() == ".md":
+                  in_code = False
+                  for ln_no, ln in enumerate(text.splitlines(), 1):
+                      if re.match(r'^```', ln.strip()):
+                          in_code = not in_code
+                          continue
+                      if in_code:
+                          continue
+                      for m in link_re.finditer(inline_code_re.sub('', ln)):
+                          target = unquote(m.group(1).strip())
+                          if not target or target.startswith(("http://", "https://", "mailto:", "data:")):
+                              continue
+                          if not (p.parent / target).resolve().exists():
+                              errors.append(f"[LINK] {p}:{ln_no} -> {target}")
+          if errors:
+              print("\n".join(errors[:50]))
+              sys.exit(1)
+          print("Redaction and link checks passed.")
+
+  powershell-check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify UTF-8 BOM and PowerShell 5.1 syntax
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($f in @('install.ps1', 'scripts/infogather_dns.ps1')) {
+            $bytes = [System.IO.File]::ReadAllBytes($f)
+            if ($bytes.Length -lt 3 -or $bytes[0] -ne 0xEF -or $bytes[1] -ne 0xBB -or $bytes[2] -ne 0xBF) {
+              throw "Missing UTF-8 BOM: $f"
+            }
+            $tokens = $null; $errs = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f).Path, [ref]$tokens, [ref]$errs) | Out-Null
+            if ($errs.Count -gt 0) {
+              throw "Parse errors in $f : $($errs | Out-String)"
+            }
+            Write-Host "OK: $f (UTF-8 BOM + 0 PS 5.1 parse errors)"
+          }

@@ -9,7 +9,7 @@ metadata:
 
 > **高级会员日卡**（Key: `<YOUR_FOFA_API_KEY>`）
 > 配额: **200次/日** | 有效期: 24小时（首次使用起算）
-> 查看剩余次数: `python fofa_api.py validate`
+> 查看剩余次数: `python scripts/fofa_api.py validate`
 
 ---
 
@@ -20,15 +20,15 @@ metadata:
 ```powershell
 # 开新会话先执行一次
 $env:FOFA_API_KEY = "<YOUR_FOFA_API_KEY>"
-$env:FOFA_DOMAIN_INDEX = "0"      # 0=fafaapi.info  1=hamal.cc.cd
-$env:FOFA_ROUTE = "3"              # 线路 1-4（高级版）
+$env:FOFA_DOMAIN_INDEX = "0"      # 0=fofa-proxy-1.example.com  1=fofa-proxy-2.example.com
+$env:FOFA_ROUTE = "3"              # 线路 1-4（高级版，默认 3）
 ```
 
 ### 方式 B：每次传 --key（偶尔调用用）
 
 ```powershell
-python fofa_api.py --key <YOUR_FOFA_API_KEY> validate
-python fofa_api.py --key <YOUR_FOFA_API_KEY> search 'title="博客"'
+python scripts/fofa_api.py --key <YOUR_FOFA_API_KEY> validate
+python scripts/fofa_api.py --key <YOUR_FOFA_API_KEY> search 'title="博客"'
 ```
 
 ---
@@ -38,7 +38,7 @@ python fofa_api.py --key <YOUR_FOFA_API_KEY> search 'title="博客"'
 ### 📍 验证 Key / 查看剩余配额
 
 ```powershell
-python fofa-api/fofa_api.py validate
+python scripts/fofa_api.py validate
 ```
 
 输出示例：
@@ -54,41 +54,41 @@ python fofa-api/fofa_api.py validate
 
 ```powershell
 # 基础搜索（默认字段: ip,port,host,title,server,country,city）
-python fofa-api/fofa_api.py search 'title="博客"'
+python scripts/fofa_api.py search 'title="博客"'
 
 # 指定字段
-python fofa-api/fofa_api.py search 'port=443 && country=CN' ip,port,host,title,server,org
+python scripts/fofa_api.py search 'port=443 && country=CN' ip,port,host,title,server,org
 
 # 指定条数（最多 10000 条直接返回）
-python fofa-api/fofa_api.py search 'app="Apache"' ip,port,host --size 100
+python scripts/fofa_api.py search 'app="Apache"' ip,port,host --size 100
 
 # 翻页
-python fofa-api/fofa_api.py search 'body="后台管理"' ip,port,host,title --page 2 --size 20
+python scripts/fofa_api.py search 'body="后台管理"' ip,port,host,title --page 2 --size 20
 
 # 导出为 CSV（保存到桌面 fofa_export 目录）
-python fofa-api/fofa_api.py search 'title="博客"' ip,port,host,title,server --size 100 --export
+python scripts/fofa_api.py search 'title="博客"' ip,port,host,title,server --size 100 --export
 
 # 切换线路
-python fofa-api/fofa_api.py search 'title="博客"' --route 3
+python scripts/fofa_api.py search 'title="博客"' --route 3
 
 # 全量数据
-python fofa-api/fofa_api.py search 'port=443' ip,port,host --size 50 --full
+python scripts/fofa_api.py search 'port=443' ip,port,host --size 50 --full
 ```
 
 ### 📊 统计聚合
 
 ```powershell
 # 端口/服务/协议分布
-python fofa-api/fofa_api.py stats 'country="CN" && port=443' port,server
+python scripts/fofa_api.py stats 'country="CN" && port=443' port,server
 
 # 自定义统计字段
-python fofa-api/fofa_api.py stats 'title="后台管理"' ip,port,title,org
+python scripts/fofa_api.py stats 'title="后台管理"' ip,port,title,org
 ```
 
 ### 🖥️ IP 详情
 
 ```powershell
-python fofa-api/fofa_api.py host 8.8.8.8
+python scripts/fofa_api.py host 8.8.8.8
 ```
 
 ---
@@ -97,12 +97,12 @@ python fofa-api/fofa_api.py host 8.8.8.8
 
 ```python
 import sys
-sys.path.insert(0, r".\fofa-api")  # 从 0719 根目录执行
+sys.path.insert(0, r".\scripts")  # 从仓库根目录执行
 from fofa_api import FofaAPI, export_to_file
 
 api = FofaAPI(
     key="<YOUR_FOFA_API_KEY>",
-    route="5"
+    route="3"
 )
 
 # 验证
@@ -137,7 +137,7 @@ print(f"导出到: {csv_path}")
 | `page` | ✅ | — | — | 页码，默认1 |
 | `size` | ✅ | — | — | 每页条数 ≤10000 |
 | `full` | ✅ | — | — | true/false 全量数据 |
-| `route` | ✅ | ✅ | — | 线路 1-4（高级版） |
+| `route` | ✅ | ✅ | — | 线路 1-4（高级版，默认 3） |
 | `detail` | — | — | ✅ | true/false IP 详情 |
 
 ## 字段参考

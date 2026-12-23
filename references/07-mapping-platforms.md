@@ -34,7 +34,7 @@
 判断标准：
   命中 IP 数 ≤ 10 且 标题全部指向目标  → body 结果可信 ✅
   命中 IP 数 > 50 且 标题混杂无关内容   → body 结果误报 ❌
-实战：domain:"heatingpay.cn"=0条；body:"heatingpay"=168条/124.95.129.105（单IP承载27+系统）✅
+实战：domain:"portal.example.org"=0条；body:"example-portal"=168条/198.51.100.105（单IP承载27+系统）✅
 ```
 
 ## 3. Quake API 硬限制（实测）
@@ -74,13 +74,13 @@
 聚合成网段，再按段查空间引擎捞同段存活域名资产，FOFA 加 `is_domain=true` 只留域名解析资产：
 
 ```
-ip="69.197.157.0/24" && is_domain=true
-ip="69.197.157.1/20"
+ip="198.51.100.0/24" && is_domain=true
+ip="198.51.100.0/24"
 ```
 
 > ⚠️ **语法注意**：第三方 fofoapi 统一线不支持 `is_domain`；
 > 网段查询直接 `ip="x.x.x.0/24"`，存活过滤交给 httpx 后处理。完整说明见
-> `platform-skills/fofoapi/README.md`（Key 已内置，亦可由宿主环境变量注入）。
+> `platform-skills/fofoapi/README.md`（Key 由环境变量注入，亦可由宿主环境变量注入）。
 
 ## 5. 操作铁律（三平台共用）
 ```

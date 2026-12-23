@@ -103,7 +103,7 @@ python oneforall.py --targets domains.txt run
 
 **参数**：`-l`/`-u` 列表/单目标；`-title -status-code -tech-detect -content-length -web-server` 输出字段；`-t` 线程；`-rl` 限速；`-silent` 仅结果行。
 
-**坑**：默认 50 线程对护网目标太猛，用 `-t 20~30 -rl 100`。不加 `-silent` banner 会吃掉结果行。实测一行产出：`[200] [102948] [网络安全靶场-好靶场平台-安全靶场] [] [Bootstrap,Django,Python,jQuery]`（尾字段为空的是 web-server）。
+**坑**：默认 50 线程对护网目标太猛，用 `-t 20~30 -rl 100`。不加 `-silent` banner 会吃掉结果行。实测一行产出：`[200] [102948] [网络安全靶场-授权靶场平台-安全靶场] [] [Bootstrap,Django,Python,jQuery]`（尾字段为空的是 web-server）。
 
 ### A4 waybackurls
 **用途**：从 Wayback Machine 拉历史 URL（纯被动）。
@@ -181,7 +181,7 @@ mcp__tscanplus__ip_scan(target="10.0.0.0/24", ports="80,443,7001,8080-8090", pin
 
 **命令**
 ```powershell
-<TOOLS_ROOT>\dirsearch\dirsearch-v0.5.0-windows-x64-threaded.exe -u http://target `
+<TOOLS_ROOT>\dirsearch\dirsearch-windows-x64.exe -u http://target `
   -e html,js,json,txt,py -t 15 -x 400,404,429 --timeout=8 -O json -o out\dirsearch.json
 ```
 
@@ -195,7 +195,7 @@ mcp__tscanplus__ip_scan(target="10.0.0.0/24", ports="80,443,7001,8080-8090", pin
 **命令**
 ```powershell
 <TOOLS_ROOT>\ffuf\ffuf.exe -noninteractive -u "http://target/FUZZ" `
-  -w <TOOLS_ROOT>\wordlists\网站目录字典\Web-Content\common.txt -t 10 -mc 200,301,302,403 `
+  -w <TOOLS_ROOT>\dict\common.txt -t 10 -mc 200,301,302,403 `
   -timeout 8 -o out\ffuf.json -of json
 ```
 
@@ -245,7 +245,7 @@ python linkfinder.py -i out\js\app.js -o out\eps.html
 
 **坑**：默认并发偏高，配 `-c 5 -rl 30`。实测 RC=0 / 32.2s / 895 行 → 去重 55 条 URL / 47 条站内路径。
 
-**⚠️ 必须补的一步**：JS 采集工具只能找到"被引用/被字典覆盖"的资源。实测 hbc 目标主力包 `/static/js/index.js`（1.82 MB）**未被页面 `<script>` 引用**，上述工具全都没发现它，是靠 dirsearch/ffuf 命中静态目录后**按常见文件名（index/main/app/login/site…）主动直探**才拿到的。见到 `/static/js/` 这类目录必须主动直探。
+**⚠️ 必须补的一步**：JS 采集工具只能找到"被引用/被字典覆盖"的资源。实测 demo-target 目标主力包 `/static/js/index.js`（1.82 MB）**未被页面 `<script>` 引用**，上述工具全都没发现它，是靠 dirsearch/ffuf 命中静态目录后**按常见文件名（index/main/app/login/site…）主动直探**才拿到的。见到 `/static/js/` 这类目录必须主动直探。
 
 ---
 
@@ -265,9 +265,9 @@ python linkfinder.py -i out\js\app.js -o out\eps.html
 
 ## 3.2 代理
 
-本机**无 HTTP_PROXY 注入**；存在本地代理 `127.0.0.1:7890`（新加坡出口），但注册表 `ProxyEnable=0`，系统级不启用。
+本机**无 HTTP_PROXY 注入**；存在本地代理 `<LOCAL_PROXY>`（新加坡出口），但注册表 `按环境代理策略配置`，系统级不启用。
 
-- **不要用 `curl.exe`**：走 Schannel 会报 `schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`。下载改用 `python + urllib`（设 `all_proxy=http://127.0.0.1:7890`）或 `git clone`。
+- **不要用 `curl.exe`**：走 Schannel 会报 `schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`。下载改用 `python + urllib`（设 `all_proxy=http://<LOCAL_PROXY>`）或 `git clone`。
 - **探测目标前清代理**（OneForAll / LinkFinder 通用）：见文首命令纪律第 3 条。
 - **访问境外源**（wayback / ct logs）时应**保留**代理——本机 `waybackurls` 直连超时即属此类。
 
@@ -316,7 +316,7 @@ python linkfinder.py -i out\js\app.js -o out\eps.html
 | B2 | EHole | `<TOOLS_ROOT>\EHole\EHole_windows_amd64.exe` | 直跑 |
 | B3 | tscanplus ip_scan | 宿主 MCP `mcp__tscanplus__ip_scan` | MCP 调用，无需本地二进制 |
 | B4 | masscan | `<TOOLS_ROOT>\masscan\masscan.exe` | 直跑（公网单目标禁用） |
-| C1 | dirsearch | `<TOOLS_ROOT>\dirsearch\dirsearch-v0.5.0-windows-x64-threaded.exe` | 直跑（内置字典） |
+| C1 | dirsearch | `<TOOLS_ROOT>\dirsearch\dirsearch-windows-x64.exe` | 直跑（内置字典） |
 | C2 | ffuf | `<TOOLS_ROOT>\ffuf\ffuf.exe` | 直跑 + `-w` + `-noninteractive` |
 | C3 | URLFinder | `<TOOLS_ROOT>\URLFinder\URLFinder.exe` | 直跑（超时 ≥600s） |
 | E2 | LinkFinder | `<TOOLS_ROOT>\LinkFinder\linkfinder.py` | python，**需 cd** |
@@ -327,7 +327,7 @@ python linkfinder.py -i out\js\app.js -o out\eps.html
 | 用途 | 路径 | 规模 |
 |---|---|---|
 | dirsearch 内置 | 无需指定（`--wordlist-status` 可查） | 12296 条 |
-| 通用目录（ffuf 首选） | `<TOOLS_ROOT>\wordlists\网站目录字典\Web-Content\common.txt` | 4715 条 |
+| 通用目录（ffuf 首选） | `<TOOLS_ROOT>\dict\common.txt` | 4715 条 |
 | 大目录集合 | `...\网站目录字典\Filenames_or_Directories_All.txt` | 402 KB |
 | API 端点 | `<TOOLS_ROOT>\wordlists\api字典\api-endpoints-res.txt` | 199 KB |
 | JS 路径 | `<TOOLS_ROOT>\wordlists\js路径字典\jsFileDict.txt` | 1.6 KB |
@@ -343,20 +343,20 @@ python linkfinder.py -i out\js\app.js -o out\eps.html
 
 | 工具 | 路径 | 原因 |
 |---|---|---|
-| webfinder | `02_AssetScan\webfinder\webfinder2.9.jar` | JavaFX GUI |
-| xxe_tool | `03_Exploit\xxe\xxe_tool.py` | Tkinter GUI |
-| netdiag | `02_AssetScan\fscan\二版*\netdiag-*.exe` | 网络诊断 GUI |
+| webfinder | `<TOOLS_ROOT>\webfinder\webfinder2.9.jar` | JavaFX GUI |
+| xxe_tool | `<TOOLS_ROOT>\xxe\xxe_tool.py` | Tkinter GUI |
+| netdiag | `<TOOLS_ROOT>\fscan\二版*\netdiag-*.exe` | 网络诊断 GUI |
 
 ## 5.2 有 CLI 但形态特殊
 
 | 工具 | 路径 | 特殊点 |
 |---|---|---|
-| ICPquery | `02_AssetScan\ICPquery\icpApi.exe` | 起 Web 服务（16181），无 REST API |
-| TscanPlus | `04_Tools\TscanPlus\` | GUI；部分能力已由 tscanplus MCP 覆盖 |
+| ICPquery | `<TOOLS_ROOT>\ICPquery\icpApi.exe` | 起 Web 服务（16181），无 REST API |
+| TscanPlus | `<TOOLS_ROOT>\TscanPlus\` | GUI；部分能力已由 tscanplus MCP 覆盖 |
 
 ## 5.3 本册之外（漏洞验证与渗透利用类工具）
 
-JS 深度分析、nuclei（漏洞面挖掘）、sqlmap/jwt_tool/JWTCrack（漏洞验证）、fscan（内网横向扫描）、03_Exploit 利用工具集等，属下游漏洞验证与渗透利用阶段工具，不在本信息搜集手册收录范围内。
+JS 深度分析、nuclei（漏洞面挖掘）、sqlmap/jwt_tool/JWTCrack（漏洞验证）、fscan（内网横向扫描）、<TOOLS_ROOT> 利用工具集等，属下游漏洞验证与渗透利用阶段工具，不在本信息搜集手册收录范围内。
 
 ---
 

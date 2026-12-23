@@ -1,7 +1,7 @@
 # 本地工具速查（本机已装·信息搜集类）
 
 > 本机工具根目录 `<TOOLS_ROOT>/`，与 SKILL.md 管线各阶段一一对应。
-> 本文是**速查卡**：路径 + 一条常用命令 + 关键坑。完整决策表（全跑原则/任务导向选型/13 张工具卡片·信息搜集版）
+> 本文是**速查卡**：路径 + 一条常用命令 + 关键坑。完整决策表（全跑原则/任务导向选型/工具卡片速查（对齐 `toolGuide.md` 14 项）·信息搜集版）
 > 以同目录 `references/toolGuide.md` 为正本（2026-10-01 起随本包维护），冲突以正本为准。
 > 生成日期 2026-09-28，工具升级后先核对路径再执行。
 
@@ -41,8 +41,8 @@ crt.sh.exe -d example.com -f json -o out/crtsh.json        # -q 静默可管道 
 2. **必须 `cd` 到工具目录再跑**：脚本用相对路径加载 `config/`、写 `results/`，不在目录内会找不到配置 / 导出。
 3. **`--port` 只接受 `small|medium|large`**：传 `none` 会报 "The specified request port range is incorrect" 并回退只扫 80；想跳端口扫描应省略该参数，不要传 `none`。
 4. **国内不可达模块会拖死任务（最关键性能坑）**：默认 `config/setting.py` 里 `enable_all_module=True`，google/yahoo/ask/yandex 等模块逐个连接超时——实测 **GoogleQuery 单模块空耗 ~130s、0 结果**，单域 180s 都跑不完被 timeout 杀（EXIT 124）。修复：设 `enable_all_module=False` + `enable_partial_module=[27 个国内可达模块]`（crtsh/certspotter/chinaz/ip138/百度云观测/360 千寻/rapiddns/hackertarget/riddler/dnsdumpster/netcraft/sitedossier/anubis/robtex/sublist3r/fullhunt + baidu/bing/360/sogou/gitee + **fofa_api（`config/api.py` 内 `fofa_api_key` 已内置）** + dnsquery 5 个）；超时 `(13,27)`→`(5,10)`；`enable_check_version=False`。改后单域 **EXIT:0、~2 分钟**、子域数翻倍，且 CSV `source=Brute` 证明**爆破模块生效**——这是 OneForAll 相对 subfinder 的核心增量（subfinder 纯被动、不含爆破）。
-5. **产出是 `results/<domain>.csv`**（非 sqlite3，`result.sqlite3` 只是内部中间库）。**合并入库前务必按根域白名单过滤** `results/`：目录里混有大量历史无关结果（xpeng/zhihu/alipay…），不过滤会污染本次台账。
-6. **通配符 / wildcard 塌缩**：`Brute`/`Altdns` 对 `*.xxx.cn` 统一门户会产出上千个同标题子域（如 `087.sjsedu.net.cn` 序列），实际只映射到极少数 IP。入库时**按去重 IP 塌缩**（保留真实攻击面节点 + 标注"通配符"），**不要展开成上千条噪声**——否则单单位台账被撑爆、排名失真。
+5. **产出是 `results/<domain>.csv`**（非 sqlite3，`result.sqlite3` 只是内部中间库）。**合并入库前务必按根域白名单过滤** `results/`：目录里混有大量历史无关结果（app1/app2/app3…），不过滤会污染本次台账。
+6. **通配符 / wildcard 塌缩**：`Brute`/`Altdns` 对 `*.xxx.cn` 统一门户会产出上千个同标题子域（如 `school.example.edu` 序列），实际只映射到极少数 IP。入库时**按去重 IP 塌缩**（保留真实攻击面节点 + 标注"通配符"），**不要展开成上千条噪声**——否则单单位台账被撑爆、排名失真。
 7. 三者（subfinder / OneForAll / crt.sh）为**互补**数据源，**全跑取并集**；护网期若不想激进出站爆破可加 `--brute False`，但会损失爆破增量（坑 4 的 fofa_api 被动源仍保留）。
 
 ## 2. 存活探测 + 指纹（阶段 1 收口 / 阶段 2）
@@ -77,12 +77,12 @@ nmap.exe -sV -sS -Pn -T3 -p 1-65535 --open 1.2.3.4 -oX out/nmap.xml
 
 | 工具 | 路径 | 一句话 |
 |---|---|---|
-| dirsearch | `<TOOLS_ROOT>/dirsearch/dirsearch-v0.5.0-windows-x64-threaded.exe` | 内置 12296 条字典，零依赖 |
+| dirsearch | `<TOOLS_ROOT>/dirsearch/dirsearch-windows-x64.exe` | 内置 12296 条字典，零依赖 |
 | ffuf | `<TOOLS_ROOT>/ffuf/ffuf.exe` | 自定义字典+复杂过滤 |
 
 ```bash
-dirsearch-v0.5.0-windows-x64-threaded.exe -u http://target.com -e php,html,js,asp,aspx,jsp,json -t 20 -x 400,403,404,429 -O json -o out/dirsearch.json
-ffuf.exe -noninteractive -u http://target.com/FUZZ -w E:/dict/common.txt -t 20 -mc 200,301,302 -fs 0 -o out/ffuf.json -of json
+dirsearch-windows-x64.exe -u http://target.com -e php,html,js,asp,aspx,jsp,json -t 20 -x 400,403,404,429 -O json -o out/dirsearch.json
+ffuf.exe -noninteractive -u http://target.com/FUZZ -w <TOOLS_ROOT>/dict/common.txt -t 20 -mc 200,301,302 -fs 0 -o out/ffuf.json -of json
 ```
 
 **坑**：dirsearch 务必 `-x` 过滤 404 噪声；ffuf **不带内置字典**（`-w` 必填，本机暂无通用目录字典，无字典就跳过并记录），
@@ -91,7 +91,7 @@ ffuf.exe -noninteractive -u http://target.com/FUZZ -w E:/dict/common.txt -t 20 -
 ## 5. 无影（TscanPlus）一体化平台（跨阶段）
 
 无影 GUI 与 TscanPlus CLI/MCP **同源**（共享 `config.yaml`/`config.db`），一条链顶多件散装工具。
-操作手册：`<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`（宿主已注册 `tscanplus` 技能，MCP 工具直接可用）。
+操作手册：`<TOOLS_ROOT>\skills\tscanplus`（宿主已注册 `tscanplus` 技能，MCP 工具直接可用）。
 
 | 管线阶段 | MCP 工具 | 对应能力 |
 |---|---|---|

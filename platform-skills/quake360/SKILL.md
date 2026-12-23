@@ -255,9 +255,9 @@ Phase 5: 数据输出
 | `domain:"tracking.target.com"` | ✅ | ✅ 一步拿满 | |
 | `domain:"uatcpos.target.com"` | ✅ | ✅ 一步拿满 | |
 | `domain:"mobileposjs.target.com"` | ✅ | ✅ 一步拿满 | |
-| `domain:"patrol-yumc3-rnorder.target.com"` | ✅ | ✅ 一步拿满 | |
-| `domain:"patrol-yumc2-rnorder.target.com"` | ✅ | ✅ 一步拿满 | |
-| `domain:"patrol-yumc1-rnorder.target.com"` | ✅ | ✅ 一步拿满 | |
+| `domain:"patrol-3.example.com"` | ✅ | ✅ 一步拿满 | |
+| `domain:"patrol-2.example.com"` | ✅ | ✅ 一步拿满 | |
+| `domain:"patrol-1.example.com"` | ✅ | ✅ 一步拿满 | |
 
 **执行模板（在 Quake 页面内执行）：**
 
@@ -310,8 +310,8 @@ async function batchSubSearch(domain, subdomains) {
 | IP 段 | 归属 | 预期记录数 | 能否拿满 |
 |:------|:-----|:--------:|:--------:|
 | `203.0.113.0/24` | 火山引擎（订单集群） | ⚠️ 可能超 100 | 需进一步切分 |
-| `203.0.113.2/24` | 火山引擎（示例/内网） | ✅ 少量 | ✅ |
-| `203.0.113.3/24` | 火山引擎（内网/SSO） | ✅ 少量 | ✅ |
+| `203.0.113.0/24` | 火山引擎（示例/内网） | ✅ 少量 | ✅ |
+| `203.0.113.0/24` | 火山引擎（内网/SSO） | ✅ 少量 | ✅ |
 | `203.0.113.0/16` | 阿里云（示例目标服务） | ⚠️ 大段 | 切小段 |
 | `198.51.100.0/16` | 阿里云（示例目标服务） | ⚠️ 大段 | 切小段 |
 
@@ -329,7 +329,7 @@ async function ipSegmentSearch(cidr) {
   return { cidr, total: d?.meta?.pagination?.total || 0 };
 }
 // 调用：先测各段总数
-// const segs = ['203.0.113.0/24','203.0.113.2/24','203.0.113.3/24','203.0.113.0/24'];
+// const segs = ['203.0.113.0/24','203.0.113.0/24','203.0.113.0/24','203.0.113.0/24'];
 // for (const s of segs) { const r = await ipSegmentSearch(s); ... }
 ```
 
@@ -489,12 +489,12 @@ python scripts/infogather_quake.py check quake_records.json "目标名"
 | `domain:"target.net"` | 33 条 | ✅ 发现后台管理系统 |
 | `"示例餐饮后台管理系统"` | ⚠️ 少量 | 在导航页中看到具体记录 |
 
-### 热付通/辽宁北软（2026-07-17）
+### 示例供热平台（2026-07-17）
 
 | 搜索方式 | 结果 | 说明 |
 |:---------|:-----|:-----|
-| `domain:"heatingpay.cn"` | 0 条 | ❌ 域名太小没收录 |
-| `body:"heatingpay"` | 168 条 / **203.0.113.12** | ✅ 中小企业特例：body 有效 |
+| `domain:"portal.example.org"` | 0 条 | ❌ 域名太小没收录 |
+| `body:"example-portal"` | 168 条 / **203.0.113.12** | ✅ 中小企业特例：body 有效 |
 
 ---
 

@@ -39,7 +39,7 @@
 - 企业关联资产爬取（备案、子公司、微信公众号、小程序等）统一走**无影 MCP**（`info_scan`：域名/公司名 →
   备案、子域、历史 IP、企业信息），不必另装 ENScan。
 - 无影 = TscanPlus 体系（GUI 与 MCP/CLI 共享 `config.yaml`/`config.db`），MCP/CLI 操作手册：
-  `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`（宿主已注册 `tscanplus` 技能）。
+  `<TOOLS_ROOT>\skills\tscanplus`（宿主已注册 `tscanplus` 技能）。
 
 **④ 汇总去重**
 - 各源结果整理后与本节后续收集到的站点域名**合并去重**，形成初始主域清单，再喂给 §1 子域名合查与三平台测绘。
@@ -112,7 +112,7 @@
 2. **空间引擎**：FOFA/Quake/Hunter 按主域查询的子域结果（`domain="target.com"`）。
 3. **两路合并去重**后再进 §1.3 后处理（解析验证/去泛解析/IP 集合）。
 
-> 也可用无影（TscanPlus）`subdomain_scan`（字典+可选 API）作为补充路数，操作见 `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`。
+> 也可用无影（TscanPlus）`subdomain_scan`（字典+可选 API）作为补充路数，操作见 `<TOOLS_ROOT>\skills\tscanplus`。
 
 ---
 
@@ -153,13 +153,13 @@
 1. **归并网段**：把各手法收集到的 IP 资产丢进无影等工具的"资产整理"功能，自动聚合成 IP 网段（C 段/20 段）。
 2. **空间引擎按段扩面**——目标在网段里往往不止一台暴露资产，FOFA 示例：
    ```
-   ip="69.197.157.0/24" && is_domain=true
-   ip="69.197.157.1/20"
+   ip="198.51.100.0/24" && is_domain=true
+   ip="198.51.100.0/24"
    ```
    `is_domain=true` 只留有域名解析的存活资产，直接捞出同段更多域名资产。
    ⚠️ `is_domain` 仅官方 FOFA 支持，**第三方 fofoapi 主用线不支持**——本线直接 `ip="x.x.x.0/24"`，
    存活过滤交给 httpx 后处理（差异清单见 `platform-skills/fofoapi/README.md`）。
-3. **归属闸（轻量快筛，默认同靶标）**：同段资产大概率同靶标——反查结果**默认收账**（source 记 `ip-reverse`），
+3. **归属闸（轻量快筛，默认同靶标）**：同段资产大概率同靶标——反查结果**默认收账**（source 记 `FOFA`），
    只做一眼级轻校验（ICP / 证书主体 / 标题指纹）：命中目标主体或无明显反证 → 直接进台账照测；
    仅**明显第三方**（云厂商控制台、无关大厂、公共组件）→ 标「疑似-待确认」只记录不探测。
 4. 新捞到的域名回流 §1 子域名清单，形成"IP → 段 → 域名"的反哺闭环。

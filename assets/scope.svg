@@ -44,7 +44,7 @@
     <text class="item" x="85" y="276" font-size="14">全资产类型（web / 小程序 / APP / 公众号 / 接口 / 邮箱 / 云存储）</text>
 
     <circle cx="67" cy="301" r="4" fill="#10b981"/>
-    <text class="item" x="85" y="306" font-size="14">报告（MD 摘要 + XLSX 台账）</text>
+    <text class="item" x="85" y="306" font-size="14">三件套交付（11-Sheet XLSX + 13 列 CSV + MD 摘要）</text>
 
     <!-- RIGHT: excluded -->
     <rect class="out-card" x="560" y="34" width="515" height="288" rx="16"/>
@@ -57,7 +57,7 @@
     <text class="item" x="620" y="156" font-size="14">漏洞利用（GetShell / 提权 / 横向）</text>
 
     <circle cx="602" cy="181" r="4" fill="#ef4444"/>
-    <text class="item" x="620" y="186" font-size="14">JS / 接口提取（属渗透阶段动作）</text>
+    <text class="item" x="620" y="186" font-size="14">动态爬虫触发 / 主动接口 fuzz 越权验证</text>
 
     <circle cx="602" cy="211" r="4" fill="#ef4444"/>
     <text class="item" x="620" y="216" font-size="14">代码审计</text>

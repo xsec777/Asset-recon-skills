@@ -14,7 +14,7 @@ metadata:
 ## Key（自备，环境变量注入）
 
 ```
-环境变量：FOFOA_API_KEY（必填，使用者在自己的环境里提供）
+环境变量：FOFA_API_KEY（必填，使用者在自己的环境里提供）
 说明：本包不内置任何密钥；key 由使用者自备并通过环境变量注入，切勿写死进文档 / 脚本 / 仓库。
 ```
 
@@ -33,7 +33,7 @@ metadata:
 **直连配方**（本包无 fofoa MCP 时；宿主若注册了 `mcp__fofoa__*` 工具则直接用，key 在宿主 config）：
 
 ```bash
-KEY="$FOFOA_API_KEY"   # 自备，勿写死
+KEY="$FOFA_API_KEY"   # 自备，勿写死
 # 余量（免费，开工/收口各查一次）
 curl -s "https://fofoapi.com/api/v1/info/my?key=$KEY"
 # 搜索（query 自动 base64；默认字段 ip,port,host,title,domain,protocol,server,icp）
@@ -54,7 +54,7 @@ curl -s "https://fofoapi.com/api/v1/search/all?key=$KEY&qbase64=$QB&size=500"
 ## 语法差异与坑（第三方线实测，与官方 FOFA 的差异必读）
 
 - ⚠️ **不支持 `is_domain`**——官方线的网段语法 `ip="x.x.x.0/24" && is_domain=true` 在本线**打不过去**；
-  本线网段查询直接 `ip="x.x.x.0/24"`，存活过滤交给 httpx 后处理（见 `references/02` §2.5）。
+  本线网段查询直接 `ip="x.x.x.0/24"`，存活过滤交给 httpx 后处理（见 `references/02-seed-collection.md` §2.5）。
 - 不支持：`*=` 模糊、`port_size`、`ip_ports`、`after && before` 组合、`is_fraud`。
 - 不可展示字段（传了拿不到值）：`body/icon/fid/structinfo` 等 10 个。
 - 报「**账号无效**」= 打了官方 fofa.info 没换 fofoapi.com；报「**key 不存在**」= key 错。

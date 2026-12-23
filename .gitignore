@@ -2,6 +2,16 @@
 __pycache__/
 *.pyc
 *.pyo
+.pytest_cache/
+
+# 密钥与本地配置（严禁入库）
+.env
+.env.*
+*.key
+*.pem
+config.yaml
+config.local.*
+
 # 运行产物 / 数据（含目标信息，勿提交）
 *.xlsx
 *.csv
@@ -9,8 +19,13 @@ __pycache__/
 data*.json
 *_raw.json
 report.*
+out/
+results/
+*.log
 !table-structure.json
-# 系统
+!examples/sample_input.json
+
+# 系统 / IDE
 .DS_Store
 Thumbs.db
 .idea/

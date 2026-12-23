@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     infogather_dns.ps1 — 批量 DNS 解析工具
 .DESCRIPTION
@@ -27,11 +27,15 @@ param(
 
 # ── 获取域名列表 ──
 $domainList = @()
-if ($InputFile -and (Test-Path $InputFile)) {
-    $domainList = Get-Content $InputFile | Where-Object { $_.Trim() -ne "" }
+if ($InputFile) {
+    if (-not (Test-Path -LiteralPath $InputFile)) {
+        Write-Host "[-] 输入文件不存在: $InputFile" -ForegroundColor Red
+        exit 1
+    }
+    $domainList = Get-Content -LiteralPath $InputFile -Encoding UTF8 | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
 }
 elseif ($Domains) {
-    $domainList = $Domains -split "," | ForEach-Object { $_.Trim() }
+    $domainList = $Domains -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
 }
 else {
     Write-Host "[-] 请提供 -InputFile 或 -Domains" -ForegroundColor Red
@@ -49,9 +53,10 @@ if (-not $OutputFile) {
 function Resolve-DnsRecord {
     param($Domain, $Type)
     $result = @()
-    try {
-        $records = [System.Net.Dns]::GetHostEntry($Domain)
-        if ($Type -eq "A" -or $Type -eq "ALL") {
+    # A 记录
+    if ($Type -eq "A" -or $Type -eq "ALL") {
+        try {
+            $records = [System.Net.Dns]::GetHostEntry($Domain)
             foreach ($ip in $records.AddressList) {
                 if ($ip.AddressFamily -eq "InterNetwork") {
                     $result += [PSCustomObject]@{
@@ -62,8 +67,10 @@ function Resolve-DnsRecord {
                 }
             }
         }
+        catch {
+            $result += [PSCustomObject]@{ 域名=$Domain; 记录类型="A"; 值="解析失败" }
+        }
     }
-    catch { $result += [PSCustomObject]@{ 域名=$Domain; 记录类型="A"; 值="解析失败" } }
 
     # MX
     if ($Type -eq "MX" -or $Type -eq "ALL") {
@@ -122,6 +129,10 @@ foreach ($domain in $domainList) {
 }
 
 # ── 输出 ──
+$outDir = Split-Path -Parent ([System.IO.Path]::GetFullPath($OutputFile))
+if ($outDir -and -not (Test-Path -LiteralPath $outDir)) {
+    New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+}
 $allResults | Export-Csv -Path $OutputFile -NoTypeInformation -Encoding utf8
 Write-Host "[+] 完成！共解析 $($domainList.Count) 个域名，$($allResults.Count) 条记录" -ForegroundColor Green
 Write-Host "[+] 输出: $OutputFile" -ForegroundColor Green

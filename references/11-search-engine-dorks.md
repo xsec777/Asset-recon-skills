@@ -87,4 +87,4 @@ inurl:/wp-admin/admin-ajax.php
 - **零发包、不触发 WAF**，适合主动探测受限或想保持隐蔽的场景；与 crt.sh/三平台并列为被动三源。
 - 搜索引擎只索引已收录页面——新站、内网系统、robots 屏蔽页搜不到，**搜不到 ≠ 不存在**，不能以此收口。
 - Google 需代理时可换 Bing/DuckDuckGo 同语法；中文 intext 关键词在必应命中率往往更高。
-- 命中结果统一回填台账（来源记 `googledork`），与被动 DNS、CT 日志交叉即影子资产信号（见 `03-expansion-methodology.md` §3）。
+- 命中结果统一回填台账（来源记 `其他`），与被动 DNS、CT 日志交叉即影子资产信号（见 `03-expansion-methodology.md` §3）。

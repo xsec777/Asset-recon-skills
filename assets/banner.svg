@@ -69,20 +69,20 @@
   </g>
 
   <g font-family="'Segoe UI', ui-sans-serif, -apple-system, Roboto, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="14">
-    <rect x="72" y="232" width="122" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text x="133" y="253" fill="#dbe6ff" text-anchor="middle">9 件套一键部署</text>
+    <rect x="72" y="232" width="136" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="140" y="253" fill="#dbe6ff" text-anchor="middle">9 件套自动部署</text>
 
-    <rect x="204" y="232" width="96" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text x="252" y="253" fill="#dbe6ff" text-anchor="middle">三平台测绘</text>
+    <rect x="218" y="232" width="96" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="266" y="253" fill="#dbe6ff" text-anchor="middle">三平台测绘</text>
 
-    <rect x="310" y="232" width="82" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text x="351" y="253" fill="#dbe6ff" text-anchor="middle">股权穿透</text>
+    <rect x="324" y="232" width="96" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="372" y="253" fill="#dbe6ff" text-anchor="middle">14 项工具手册</text>
 
-    <rect x="402" y="232" width="96" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text x="450" y="253" fill="#dbe6ff" text-anchor="middle">供应链发散</text>
+    <rect x="430" y="232" width="82" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="471" y="253" fill="#dbe6ff" text-anchor="middle">股权穿透</text>
 
-    <rect x="508" y="232" width="120" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
-    <text x="568" y="253" fill="#dbe6ff" text-anchor="middle">MD + XLSX 台账</text>
+    <rect x="522" y="232" width="166" height="32" rx="16" fill="url(#pill)" stroke="#ffffff" stroke-opacity="0.14"/>
+    <text x="605" y="253" fill="#dbe6ff" text-anchor="middle">XLSX + CSV + MD 三件套</text>
   </g>
 
   <rect x="0" y="316" width="1100" height="4" fill="url(#accent)"/>

@@ -8,7 +8,7 @@ metadata:
 # hunter-qianxin — 奇安信鹰图平台(Hunter) 资产测绘技能
 
 > Hunter (https://hunter.qianxin.com/) — 奇安信网络空间测绘
-> 前置条件：Edge浏览器已登录Hunter（账号afj****qy@**.com）
+> 前置条件：Edge浏览器已登录Hunter（账号user****@example.com）
 > 实战验证：2026-07-18
 
 ---
@@ -89,7 +89,7 @@ cert="target.com"                        # ✅ 全文模糊匹配 → 示例目�
 cert.subject="target.com"                # ✅ 证书使用者包含 → 示例目标实测149条（最稳）
 cert.is_trust=true                        # ✅ 证书可信过滤
 cert.is_expired=true                      # ✅ 证书已过期
-cert.subject_org="奇安信科技"             # ⚠️ 语法存在，但实测"示例科技"不命中
+cert.subject_org="示例安全公司"             # ⚠️ 语法存在，但实测"示例科技"不命中
 cert.subject_suffix="qianxin.com"         # ❌ 实测"字段不支持查询"
 cert.issuer="Let's Encrypt"              # ⚠️ 语法存在，未实测
 cert.issuer_org="Let's Encrypt"          # ⚠️ 语法存在，未实测
@@ -101,7 +101,7 @@ web.icon="ffffffffffffffffffffffffffffffff"          # 同icon（精确匹配）
 web.similar_icon=="12345678901234567890"              # 相似icon（模糊匹配）
 
 # ── 相似网站搜索（2种语法）─
-web.similar="baidu.com:443"                           # 网站特征相似
+web.similar="example.com:443"                           # 网站特征相似
 web.similar_id="00000000000000000000000000000000"    # 网页相似
 
 # ── ICP备案搜索 ──
@@ -126,7 +126,7 @@ app.version="1.8.1"                     # 组件版本
 domain.registrant_email=="admin@example.com"  # 域名注册人邮箱
 domain.status="clientDeleteProhibited"              # 域名状态
 domain.whois_server="whois.markmonitor.com"         # WHOIS服务器
-domain.name_server="ns1.qq.com"                     # 名称服务器
+domain.name_server="ns1.example.net"                     # 名称服务器
 domain.creation_date="2022-06-01"                   # 创建时间
 domain.expiry_date="2022-06-01"                     # 过期时间
 domain.updated_date="2022-06-01"                    # 更新时间
@@ -190,7 +190,7 @@ python scripts/hunter_qianxin.py search 'cert="xxx.com"' --web 3 --export
 ### Step 1: 打开Hunter并确认登录
 
 ```python
-# Edge已登录，账号138******00
+# Edge已登录，账号138****0000
 chrome_navigate("https://hunter.qianxin.com/")
 chrome_read_page → 确认搜索框可见
 ```

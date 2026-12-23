@@ -45,7 +45,15 @@ DEFAULT_TOOLS_LABEL = "recon skill + gen_ledger_v2（schema 驱动）"
 
 
 def load_schema(p):
-    return json.load(open(p, encoding="utf-8"))
+    with open(p, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def _sanitize_excel_value(v):
+    """防 Excel 公式注入：文本以 =/+/-/@/\\t/\\r 开头时前置单引号。"""
+    if isinstance(v, str) and v and v[0] in ("=", "+", "-", "@", "\t", "\r"):
+        return "'" + v
+    return v
 
 
 def _cell_display_len(v):
@@ -62,7 +70,7 @@ def render(schema_path, mapped, target, output, tools=None, meta=None):
       output:      输出 xlsx 路径
       tools:       工具清单 list[str]（写入概览「工具」行）
       meta:        概览附加行 dict{概览字段 key: 值}，如
-                   {"目标 slug": "lixiang", "pentrack 库路径": "<数据根>/targets/lixiang/pentrack.db",
+                   {"目标 slug": "sample-target", "下游库路径": "<DATA_ROOT>/targets/sample-target/downstream.db",
                     "项目 ID": "<12 位 hex>"}
     返回:
       {"output", "sheets", "counts", "violations"}
@@ -128,7 +136,7 @@ def render(schema_path, mapped, target, output, tools=None, meta=None):
                     allowed = enums.get(c["enum_ref"], [])
                     if allowed and v not in allowed:
                         violations.append((name, c["name"], v))
-                cell = ws.cell(ri, ci, value=v)
+                cell = ws.cell(ri, ci, value=_sanitize_excel_value(v))
                 cell.font = BODY_FONT
                 cell.border = BORDER
                 if ri % 2 == 1:
@@ -157,12 +165,13 @@ def main():
     ap.add_argument("--target", default="SRC目标", help="目标名称")
     ap.add_argument("--tools", default=None, help="工具清单，逗号分隔（写入概览「工具」行）")
     ap.add_argument("--meta", default=None,
-                    help="概览附加行 JSON（如 '{\"目标 slug\":\"lixiang\",\"项目 ID\":\"...\"}'）")
+                    help="概览附加行 JSON（如 '{\"目标 slug\":\"sample-target\",\"项目 ID\":\"...\"}'）")
     args = ap.parse_args()
 
     schema_path = args.schema or os.path.normpath(
         os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "references", "table-structure.json"))
-    mapped = json.load(open(args.input, encoding="utf-8"))
+    with open(args.input, encoding="utf-8") as f:
+        mapped = json.load(f)
     tools = [t.strip() for t in args.tools.split(",") if t.strip()] if args.tools else None
 
     meta = json.loads(args.meta) if args.meta else None

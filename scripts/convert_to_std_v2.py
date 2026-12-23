@@ -122,7 +122,8 @@ def _default_schema_path():
 
 
 def load_schema(path=None):
-    return json.load(open(path or _default_schema_path(), encoding="utf-8"))
+    with open(path or _default_schema_path(), encoding="utf-8") as f:
+        return json.load(f)
 
 
 def validate_against_schema(schema):
@@ -298,8 +299,19 @@ def _root_domain(host):
     return ".".join(parts[-2:]) if len(parts) >= 2 else host
 
 
-def _parse_host_port_scheme(raw, default_port=None):
-    """从 url 或 host[:port] 中解析出 (host, port, scheme)"""
+NON_HTTP_PORTS = {
+    21: "ftp", 22: "ssh", 23: "telnet", 25: "smtp", 53: "dns",
+    110: "pop3", 135: "msrpc", 139: "netbios-ssn", 143: "imap", 445: "smb",
+    1433: "mssql", 1521: "oracle", 2181: "zookeeper", 3306: "mysql",
+    3389: "rdp", 5432: "postgresql", 5672: "amqp", 6379: "redis",
+    9200: "elasticsearch", 11211: "memcached", 27017: "mongodb",
+}
+
+
+def _parse_host_port_scheme(raw, default_port=None, assume_http=True):
+    """从 url 或 host[:port] 中解析出 (host, port, scheme)。
+    非 HTTP 知名端口（如 22/3306/6379）在无显式协议前缀时返回对应协议名而非 http。
+    """
     s = (str(raw) if raw is not None else "").strip()
     scheme = ""
     if "://" in s:
@@ -327,10 +339,25 @@ def _parse_host_port_scheme(raw, default_port=None):
             port = "80"
         else:
             port = "443"
-    if not scheme:
-        scheme = "https" if str(port) in ("443", "8443") else "http"
     p_int = int(port) if str(port).isdigit() else 443
+    if not scheme:
+        if p_int in (443, 8443, 9443):
+            scheme = "https"
+        elif p_int in (80, 8080, 8000, 8888):
+            scheme = "http"
+        elif p_int in NON_HTTP_PORTS:
+            scheme = NON_HTTP_PORTS[p_int]
+        elif assume_http:
+            scheme = "http"
+        else:
+            scheme = "tcp"
     return host, p_int, scheme
+
+
+def _format_entry_url(scheme, host, port):
+    if scheme in ("http", "https"):
+        return f"{scheme}://{host}/" if (scheme, port) in (("https", 443), ("http", 80)) else f"{scheme}://{host}:{port}/"
+    return ""
 
 
 def export_targets_csv(data, output_csv):
@@ -353,27 +380,27 @@ def export_targets_csv(data, output_csv):
             continue
         key = (host.lower(), port)
         stack_parts = []
-        stack_val = s.get("stack") or s.get("Web框架") or ""
-        server_val = s.get("server") or s.get("Web容器") or ""
+        stack_val = s.get("stack") or s.get("技术栈") or s.get("Web框架") or ""
+        server_val = s.get("server") or s.get("Server") or s.get("Web容器") or ""
         if stack_val:
             stack_parts.append(str(stack_val).strip())
-        if server_val and server_val not in str(stack_val):
+        if server_val and str(server_val) not in str(stack_val):
             stack_parts.append(str(server_val).strip())
         combined_stack = " / ".join(filter(None, stack_parts))
 
-        title = s.get("title") or s.get("网页标题") or s.get("name") or s.get("系统名称") or ""
-        src = s.get("src_sheet") or s.get("来源表") or "系统资产"
-        group = s.get("group") or s.get("同皮分组") or ""
+        title = s.get("title") or s.get("标题") or s.get("网页标题") or s.get("name") or s.get("系统名") or s.get("系统名称") or ""
+        src = s.get("src_sheet") or s.get("来源sheet") or s.get("来源表") or "系统资产"
+        group = s.get("group") or s.get("同皮组") or s.get("同皮分组") or ""
         is_core = any(k in (str(title) + " " + host).lower() for k in CORE_KEYWORDS)
 
         targets[key] = {
             "host": host,
             "port": port,
             "scheme": scheme,
-            "url": f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/",
-            "ip": s.get("ip") or s.get("解析IP") or "",
+            "url": _format_entry_url(scheme, host, port),
+            "ip": s.get("ip") or s.get("IP") or s.get("解析IP") or "",
             "domain": _root_domain(host),
-            "service": "https" if scheme == "https" else "http",
+            "service": scheme,
             "title": title,
             "stack": combined_stack,
             "accessible": "公网可达",
@@ -385,27 +412,26 @@ def export_targets_csv(data, output_csv):
     # 2. URL资产 (urls / URL资产)
     urls_data = data.get("urls") or data.get("URL资产") or []
     for u in urls_data:
-        raw_url = u.get("url") or u.get("网页URL") or ""
+        raw_url = u.get("url") or u.get("URL") or u.get("网页URL") or ""
         host, port, scheme = _parse_host_port_scheme(raw_url)
         if not host:
             continue
         key = (host.lower(), port)
         acc = (u.get("accessible") or u.get("可访问性") or "").strip() or "公网可达"
-        src = u.get("source") or u.get("信息来源") or "URL资产"
-        ip = u.get("ip") or u.get("解析IP") or ""
-        note = u.get("note") or u.get("备注") or u.get("系统名称") or ""
+        src = u.get("source") or u.get("来源") or u.get("信息来源") or "URL资产"
+        ip = u.get("ip") or u.get("IP") or u.get("解析IP") or ""
+        note = u.get("note") or u.get("备注") or u.get("系统名") or u.get("系统名称") or ""
         is_core = any(k in (str(note) + " " + host).lower() for k in CORE_KEYWORDS)
 
         if key not in targets:
-            entry_url = f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/"
             targets[key] = {
                 "host": host,
                 "port": port,
                 "scheme": scheme,
-                "url": entry_url,
+                "url": _format_entry_url(scheme, host, port),
                 "ip": ip,
                 "domain": _root_domain(host),
-                "service": "https" if scheme == "https" else "http",
+                "service": scheme,
                 "title": note,
                 "stack": "",
                 "accessible": acc,
@@ -435,22 +461,21 @@ def export_targets_csv(data, output_csv):
         if not host:
             continue
         key = (host.lower(), port)
-        ip = d.get("ip") or d.get("解析IP") or ""
+        ip = d.get("ip") or d.get("IP") or d.get("解析IP") or ""
         root = d.get("root") or d.get("根域名") or _root_domain(host)
-        src = d.get("source") or d.get("信息来源") or "域名资产"
+        src = d.get("source") or d.get("来源") or d.get("信息来源") or "域名资产"
         note = d.get("note") or d.get("备注") or ""
         is_core = any(k in (str(note) + " " + host).lower() for k in CORE_KEYWORDS)
 
         if key not in targets:
-            entry_url = f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/"
             targets[key] = {
                 "host": host,
                 "port": port,
                 "scheme": scheme,
-                "url": entry_url,
+                "url": _format_entry_url(scheme, host, port),
                 "ip": ip,
                 "domain": root,
-                "service": "https" if scheme == "https" else "http",
+                "service": scheme,
                 "title": note,
                 "stack": "",
                 "accessible": "公网可达",
@@ -474,24 +499,25 @@ def export_targets_csv(data, output_csv):
     # 4. 端口服务 (ports / 端口服务)
     ports_data = data.get("ports") or data.get("端口服务") or []
     for p in ports_data:
-        raw_target = p.get("url") or p.get("目标资产") or p.get("ip") or p.get("解析IP") or ""
+        raw_target = p.get("url") or p.get("URL") or p.get("目标资产") or p.get("ip") or p.get("IP") or p.get("解析IP") or ""
         p_val = p.get("port") or p.get("端口") or 80
-        host, port, scheme = _parse_host_port_scheme(raw_target, default_port=p_val)
+        host, port, scheme = _parse_host_port_scheme(raw_target, default_port=p_val, assume_http=False)
         if not host:
             continue
         key = (host.lower(), port)
-        svc = (p.get("service") or p.get("应用协议") or "").strip() or scheme
-        src = p.get("source") or p.get("信息来源") or "端口服务"
-        ip = p.get("ip") or p.get("解析IP") or ""
-        ver = p.get("version") or p.get("产品版本") or ""
+        svc = (p.get("service") or p.get("服务") or p.get("应用协议") or "").strip() or scheme
+        if svc.lower() in NON_HTTP_PORTS.values() and not str(raw_target).lower().startswith(("http://", "https://")):
+            scheme = svc.lower()
+        src = p.get("source") or p.get("来源") or p.get("信息来源") or "端口服务"
+        ip = p.get("ip") or p.get("IP") or p.get("解析IP") or ""
+        ver = p.get("version") or p.get("版本") or p.get("产品版本") or ""
 
         if key not in targets:
-            entry_url = f"{scheme}://{host}:{port}/" if (scheme, port) not in (("https", 443), ("http", 80)) else f"{scheme}://{host}/"
             targets[key] = {
                 "host": host,
                 "port": port,
                 "scheme": scheme,
-                "url": entry_url,
+                "url": _format_entry_url(scheme, host, port),
                 "ip": ip,
                 "domain": _root_domain(host),
                 "service": svc,
@@ -506,7 +532,7 @@ def export_targets_csv(data, output_csv):
             t = targets[key]
             if ip and not t["ip"]:
                 t["ip"] = ip
-            if svc and t["service"] in ("http", "https"):
+            if svc and t["service"] in ("http", "https", "tcp"):
                 t["service"] = svc
             if ver and ver not in t["stack"]:
                 t["stack"] = (t["stack"] + " / " + ver).strip(" /")
@@ -516,24 +542,30 @@ def export_targets_csv(data, output_csv):
     # 5. 指纹反哺 (fingerprints / 指纹识别)
     fps_data = data.get("fingerprints") or data.get("指纹识别") or []
     for fp in fps_data:
-        t_raw = fp.get("target") or fp.get("目标资产") or fp.get("ip") or fp.get("解析IP") or ""
+        t_raw = fp.get("target") or fp.get("URL") or fp.get("目标资产") or fp.get("ip") or fp.get("IP") or fp.get("解析IP") or ""
         host, port, _ = _parse_host_port_scheme(t_raw)
-        key = (host.lower(), port)
-        fp_sys = fp.get("system") or fp.get("组件名称") or ""
-        fp_ver = fp.get("fingerprint") or fp.get("组件版本") or ""
+        has_explicit_port = "://" in str(t_raw) or re.search(r":\d+$", str(t_raw).strip())
+        fp_sys = fp.get("system") or fp.get("系统") or fp.get("组件名称") or ""
+        fp_ver = fp.get("fingerprint") or fp.get("指纹识别") or fp.get("组件版本") or ""
         fp_str = f"{fp_sys} {fp_ver}".strip()
-        if key in targets and fp_str:
-            if fp_str not in targets[key]["stack"]:
+        if not fp_str:
+            continue
+        match_keys = [(host.lower(), port)] if has_explicit_port else [
+            k for k in targets if k[0] == host.lower()
+        ]
+        for key in match_keys:
+            if key in targets and fp_str not in targets[key]["stack"]:
                 targets[key]["stack"] = (targets[key]["stack"] + " / " + fp_str).strip(" /")
 
     # 6. IP 反向补齐 (ips / IP资产)
     ips_data = data.get("ips") or data.get("IP资产") or []
     for item in ips_data:
-        ip_val = item.get("ip") or item.get("IP地址") or ""
-        dom_val = item.get("domain") or item.get("绑定域名") or ""
+        ip_val = item.get("ip") or item.get("IP") or item.get("IP地址") or ""
+        dom_val = item.get("domain") or item.get("关联域名") or item.get("绑定域名") or ""
         if ip_val and dom_val:
+            dom_set = {x.strip().lower() for x in re.split(r"[,;，；\s]+", str(dom_val)) if x.strip()}
             for (h, p), t in targets.items():
-                if h == dom_val.lower() and not t["ip"]:
+                if h in dom_set and not t["ip"]:
                     t["ip"] = ip_val
 
     # 7. 可达性与边缘判断
@@ -605,7 +637,8 @@ def main():
     args = ap.parse_args()
 
     schema = load_schema(args.schema)
-    raw = json.load(open(args.input, encoding="utf-8"))
+    with open(args.input, encoding="utf-8") as f:
+        raw = json.load(f)
     mapped = convert(raw, schema, validate=not args.no_validate)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.output)), exist_ok=True)

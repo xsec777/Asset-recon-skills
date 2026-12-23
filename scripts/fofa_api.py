@@ -16,6 +16,7 @@ import base64
 import json
 import os
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import sys
@@ -27,9 +28,11 @@ from datetime import datetime
 # 配置
 # ============================================================
 
+# 兼容代理域名列表（请通过环境变量 FOFA_API_BASE_URLS 逗号分隔注入，切勿写入私有节点）
 DOMAINS = [
-    "https://fafaapi.info",
-    "https://hamal.cc.cd",
+    u.strip().rstrip("/")
+    for u in os.environ.get("FOFA_API_BASE_URLS", "https://api.example.com").split(",")
+    if u.strip()
 ]
 
 # 浏览器 UA（绕过 UA 检测的必要条件）
@@ -49,22 +52,21 @@ EXPORT_DIR = Path.home() / "Desktop" / "fofa_export"
 class FofaAPI:
     """FOFA 高级会员日卡 API 客户端"""
 
-    def __init__(self, key=None, domain_index=0, route="5", request_interval=None):
+    def __init__(self, key=None, domain_index=0, route="3", request_interval=None):
         """
         Args:
             key: API Key，默认从环境变量 FOFA_API_KEY 读取
-            domain_index: 首选域名索引（0=fafaapi.info, 1=hamal.cc.cd）
-            route: 线路 1-5
-            request_interval: 请求间隔秒数
+            domain_index: 首选域名索引（对应 FOFA_API_BASE_URLS 列表下标）
+            route: 线路 1-4（默认 3）
+            request_interval: 请求间隔秒数（传 0 表示不额外等待）
         """
         self.key = key or os.environ.get("FOFA_API_KEY", "")
         if not self.key:
             raise ValueError("请设置 FOFA_API_KEY 环境变量或传入 key 参数")
 
-        self.domain_index = domain_index
-        # 高级版 route 有效值 1-4
+        self.domain_index = domain_index % len(DOMAINS)
         self.route = str(route)
-        self.request_interval = request_interval or REQUEST_INTERVAL
+        self.request_interval = REQUEST_INTERVAL if request_interval is None else float(request_interval)
         self._last_request_time = 0
 
     @property
@@ -250,9 +252,8 @@ def export_to_file(results: list, fields: str, filename: str = None) -> str:
 
     field_list = [f.strip() for f in fields.split(",") if f.strip()]
 
-    with open(filepath, "w", encoding="utf-8-sig") as f:
-        # BOM + Header
-        f.write("﻿")
+    with open(filepath, "w", encoding="utf-8-sig", newline="") as f:
+        # utf-8-sig 已自动写入单个 BOM，无需再次手动写入 \ufeff
         f.write(",".join(field_list) + "\n")
 
         for item in results:
@@ -288,12 +289,13 @@ def print_usage():
     print("  --page N        页码（搜索）")
     print("  --full          全量数据（搜索）")
     print("  --export        导出 CSV（搜索）")
-    print("  --route N       线路 1-5")
+    print("  --route N       线路 1-4（默认 3）")
     print()
     print("环境变量:")
     print("  FOFA_API_KEY          API Key")
-    print("  FOFA_DOMAIN_INDEX     首选域名 0=fafaapi.info, 1=hamal.cc.cd")
-    print("  FOFA_ROUTE            线路（1-5）")
+    print("  FOFA_API_BASE_URLS    兼容 API 端点列表（逗号分隔）")
+    print("  FOFA_DOMAIN_INDEX     首选端点下标（默认 0）")
+    print("  FOFA_ROUTE            线路（1-4，默认 3）")
     print()
     print("示例:")
     print("  python fofa_api.py --key <YOUR_FOFA_API_KEY> validate")
@@ -334,7 +336,8 @@ def main():
             print("错误: 请通过 --key 参数或设置 FOFA_API_KEY 环境变量提供 API Key")
             sys.exit(1)
 
-        domain_idx = int(os.environ.get("FOFA_DOMAIN_INDEX", "0"))
+        raw_idx = int(os.environ.get("FOFA_DOMAIN_INDEX", "0"))
+        domain_idx = raw_idx if 0 <= raw_idx < len(DOMAINS) else 0
         route = os.environ.get("FOFA_ROUTE", "3")
         api = FofaAPI(key=final_key, domain_index=domain_idx, route=route)
 

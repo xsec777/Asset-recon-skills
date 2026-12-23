@@ -22,6 +22,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -59,7 +60,7 @@ class HunterAPI:
         self.key = key or os.environ.get("HUNTER_API_KEY")
         if not self.key:
             raise ValueError("请设置 HUNTER_API_KEY 环境变量或传 --key")
-        self.request_interval = request_interval or REQUEST_INTERVAL
+        self.request_interval = REQUEST_INTERVAL if request_interval is None else float(request_interval)
         self._last_request_time = 0
 
     @staticmethod
@@ -91,17 +92,18 @@ class HunterAPI:
     # ---- 开放接口 ----
 
     def validate(self) -> dict:
-        """验证 Key 可用性（用 1 条无害查询探测）"""
-        return self.search('domain="example.com"', page=1, page_size=1, is_web=1)
+        """验证 Key 可用性（使用最小合法 page_size=3 做无害查询探测）"""
+        return self.search('domain="example.com"', page=1, page_size=3, is_web=1)
 
     def search(self, query: str, page: int = 1, page_size: int = 10, is_web: int = 1) -> dict:
         """
         资产搜索（核心接口）
 
         Args:
-            query: Hunter 查询语法，如 'domain.suffix="kfc.com.cn"' / 'ip="1.2.3.4"' / 'cert="kfc.com.cn"'
+            query: Hunter 查询语法，如 'domain="example.com"' / 'ip="203.0.113.1"' / 'cert="example.com"'
+                   注意：原生 OpenAPI 实测不接受 domain.suffix=，请使用 domain=
             page: 页码
-            page_size: 每页条数（1~100，实测需 >=1）
+            page_size: 每页条数（建议 3~100）
             is_web: 1=web资产, 2=非web, 3=全部
         Returns:
             {"code":200,"msg":"success","data":{"total":N,"arr":[...],"rest_quota":"..."}}
@@ -167,16 +169,16 @@ def print_usage():
     print()
     print("参数:")
     print("  --key xxx       API Key（也可设环境变量 HUNTER_API_KEY）")
-    print("  --size N        每页条数（默认 10，范围 1~100）")
+    print("  --size N        每页条数（默认 10，建议 3~100）")
     print("  --page N        页码（默认 1）")
     print("  --web 1|2|3     1=web, 2=非web, 3=全部（默认 1）")
     print("  --export        导出 JSON 到桌面")
     print()
     print("示例:")
     print('  python hunter_qianxin.py validate')
-    print('  python hunter_qianxin.py search \'domain.suffix="kfc.com.cn"\' --size 20')
-    print('  python hunter_qianxin.py search \'cert="kfc.com.cn"\' --web 3 --export')
-    print('  python hunter_qianxin.py search \'icp.name="环胜电子商务（上海）有限公司"\' --web 3')
+    print('  python hunter_qianxin.py search \'domain="example.com"\' --size 20')
+    print('  python hunter_qianxin.py search \'cert="example.com"\' --web 3 --export')
+    print('  python hunter_qianxin.py search \'icp.name="示例科技有限公司"\' --web 3')
 
 
 def main():

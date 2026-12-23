@@ -56,7 +56,7 @@
 - **P3 同皮已覆盖**：40 个（泛解析/模板集群站点，已由主系统覆盖，避免下游重复测试）
 
 ## 五、待深入
-- ⭐⭐⭐ 测试目标系统弱口令
+- ⭐⭐⭐ 核验目标系统的指纹、认证入口与暴露面
   …（仅当 JSON 含 todos 时生成）
 ```
 
@@ -79,7 +79,7 @@
 | 应用资产 | `apps` | `type, name, app_id, unit, domains, channel, source, note` | 非 web 资产：类型/名称/标识/归属单位/关联域名-接口/分发渠道/来源/备注 |
 | 指纹识别 | `fingerprints` | `target, ip, type, system, fingerprint, favicon_hash, note` | 认指纹：目标URL/IP/类型(组件·CMS·框架·OS)/系统/指纹详情/favicon哈希/备注 |
 | 端口服务 | `ports` | `url, ip, port, protocol, service, version, state, source` | 扫端口摸服务：URL/IP/端口/协议/服务/版本/状态/来源 |
-| 种子队列 | `queue` | `host_port, system_id, group, src_sheet, src_row, accessible, state, reject_reason, found, last_op` | 四态台账：host:port/系统ID/同皮组/来源sheet/来源行号/可访问性/终态/判废原因/已出漏洞数/最后操作时间 |
+| 种子队列 | `queue` | `host_port, system_id, group, src_sheet, src_row, accessible, state, reject_reason, found, last_op` | 五态台账：host:port/系统ID/同皮组/来源sheet/来源行号/可访问性/终态/判废原因/已出漏洞数/最后操作时间 |
 | 社工线索 | `social` | `dim, type, name, role, related, source` | 查人查组织：维度(人/组织)/类型/名称/角色/关联/来源 |
 
 > `accessible`（URL资产）、`protocol`/`state`（端口服务）取值受限，候选集合见 `table-structure.json` 的 `enumerations`。
@@ -154,18 +154,18 @@
 {
   "meta": {"tools": ["Hunter鹰图", "crt.sh", "tscanplus-ip_scan", "nmap -sV"]},
   "equity": [
-    {"level": "母公司", "company": "百胜（中国）投资有限公司", "share": "—", "capital": "1.281亿USD",
-     "person": "汪涛", "date": "1999-06-01", "insured": "10人", "website": "yumchina.com",
-     "icp": "", "emails": "jianling.liu@yumchina.com", "address": "上海徐汇区...", "source": "爱企查"}
+    {"level": "母公司", "company": "示例集团（中国）投资有限公司", "share": "—", "capital": "1.281亿USD",
+     "person": "张某", "date": "1999-06-01", "insured": "10人", "website": "example.com",
+     "icp": "", "emails": "contact@example.com", "address": "上海徐汇区...", "source": "爱企查"}
   ],
   "domains": [{"root": "example.com", "sub": "admin.example.com", "unit": "目标公司", "ip": "1.2.3.4", "source": "Hunter鹰图", "note": "官网", "port": 443}],
   "ips": [{"ip": "1.2.3.4", "domain": "example.com", "location": "北京", "isp": "电信", "type": "Hunter发现", "source": "Hunter鹰图"}],
   "urls": [{"url": "https://admin.example.com", "status": "200 OK", "system_id": "S-001", "accessible": "公网可达", "ip": "1.2.3.4", "source": "DNS爆破", "note": "⭐可深入"}],
-  "fingerprints": [{"target": "admin.example.com", "ip": "1.2.3.4", "type": "CMS", "system": "WordPress", "fingerprint": "6.2", "favicon_hash": "a3f5c1d2", "note": "<meta generator>", "source": "whatweb"}],
+  "fingerprints": [{"target": "admin.example.com", "ip": "1.2.3.4", "type": "CMS", "system": "WordPress", "fingerprint": "6.2", "favicon_hash": "a3f5c1d2", "note": "<meta generator>", "note": "来源: whatweb"}],
   "ports": [{"url": "https://admin.example.com", "ip": "1.2.3.4", "port": 443, "protocol": "tcp", "service": "https", "version": "", "state": "open", "source": "nmap -sV"}],
   "systems": [{"system_id": "S-001", "group": "G-01", "name": "后台管理", "host_port": "admin.example.com:443", "members": 3, "title": "管理后台", "server": "nginx", "stack": "Vue + SpringBoot", "login": "表单", "unit": "目标公司", "evidence": "title+Server", "src_sheet": "URL资产", "src_row": 2}],
   "queue": [{"host_port": "admin.example.com:443", "system_id": "S-001", "group": "G-01", "src_sheet": "URL资产", "src_row": 2, "accessible": "公网可达", "state": "待办", "reject_reason": "", "found": 0, "last_op": ""}],
-  "social": [{"dim": "组织", "type": "子公司", "name": "传胜供应链", "role": "", "related": "百胜中国", "source": "爱企查"}],
+  "social": [{"dim": "组织", "type": "子公司", "name": "示例供应链有限公司", "role": "", "related": "示例集团", "source": "爱企查"}],
   "todos": [{"priority": "⭐⭐⭐", "action": "对发现的资产做资产展开与指纹聚类归组（台账全量保留，一条不删）"}]
 }
 ```
@@ -194,7 +194,7 @@ python scripts/infogather_quake.py check quake_records.json "目标名"
 
 ## 写入铁律
 
-1. 明细 sheet 的 JSON key 必须是 `equity/domains/ips/urls/apps/systems/fingerprints/ports/queue/social`，不能自定义（`systems`/`queue` 可省略，脚本会自行派生 `queue`）。
+1. 明细 sheet 的 JSON key 必须是 `equity/domains/ips/urls/apps/systems/fingerprints/ports/queue/social`，不能自定义（`systems`/`apps`/`queue` 可省略，脚本会自行派生 `queue`）。
 2. `equity` 的 `level` 用层级树标识（母公司/├─子公司/│ └─孙公司），脚本原样写入。
 3. 字段名必须与上表完全一致（如 `unit` 不是 `belong_to`，`system` 不是 `name`；`fingerprints` 用 `fingerprint` 不是 `evidence`）。
 4. 多余字段静默忽略；缺失字段不报错（写空）。

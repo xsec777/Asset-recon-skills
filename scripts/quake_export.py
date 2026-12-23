@@ -8,10 +8,10 @@ quake_export.py — Quake 原始数据 → xlsx 导出管线
   python quake_export.py --input quake_raw.json --target "目标名" --output report.xlsx
 
   # 2. 合并多个搜索词的结果再导出
-  python quake_export.py --merge data_kfc.json data_cert.json --target "目标名" --output report.xlsx
+  python quake_export.py --merge data_domain.json data_cert.json --target "目标名" --output report.xlsx
 
-字段映射: 见 references/08-report-format.md 的 10 sheet 契约
-         （equity / domains / ips / urls / systems / fingerprints / ports / queue / social）
+字段映射: 见 references/08-report-format.md 的 11 sheet 契约
+         （概览 / equity / domains / ips / urls / systems / apps / fingerprints / ports / queue / social）
 链路:    本脚本产出「原始结果 JSON」→ infogather_report.py 编排
          （convert_to_std_v2.py 标准化 → gen_ledger_v2.py schema 驱动渲染 xlsx + MD 摘要）
 """
@@ -34,14 +34,12 @@ _ACCESSIBLE_OK = "公网可达"
 
 
 def _root_domain(host: str) -> str:
-    """从主机名粗略提取根域（末两级）；IP 或无效值返回空串。"""
-    if not host or host.replace(".", "").isdigit():
-        return ""
-    parts = host.strip(".").split(".")
-    return ".".join(parts[-2:]) if len(parts) >= 2 else host
+    """复用 convert_to_std_v2._root_domain（正确处理 .com.cn / .edu.cn 等多级 TLD）。"""
+    import convert_to_std_v2 as conv
+    return conv._root_domain(host)
 
 
-def parse_quake_records(records: list, target_name: str = "", source_label: str = "Quake360") -> list:
+def parse_quake_records(records: list, target_name: str = "", source_label: str = "Quake360") -> dict:
     """
     将 Quake JS fetch 返回的原始记录（带ip/port/hostname/title/service等）
     解析为 infogather_report 可吃的 urls 格式
@@ -146,17 +144,17 @@ def parse_quake_records(records: list, target_name: str = "", source_label: str 
             else:
                 systems_map[title]["members"] += 1
 
-    # 自动生成待办
-    high_items = [u for u in urls if u["note"].startswith("⚠️") or u["note"].startswith("⭐")]
+    # 自动生成侦察跟进待办（严格只做信息搜集，不含漏洞利用）
+    high_items = [u for u in urls if "⚠️" in u.get("note", "") or "⭐" in u.get("note", "")]
     for item in high_items[:5]:
         todos.append({
             "priority": "⭐⭐⭐",
-            "action": f"{item['note']} — {item['system']} ({item['url']})"
+            "action": f"{item['note']} ({item['url']})"
         })
     if urls:
         todos.append({
             "priority": "⭐⭐",
-            "action": f"测试 {len(urls)} 个公网可达系统的弱口令/默认配置"
+            "action": f"核验 {len(urls)} 个公网可达系统的指纹、认证入口与暴露面"
         })
 
     # 系统资产落规范键（系统ID 顺序编号；group/server/login 留空，待指纹聚类阶段补）
@@ -192,44 +190,64 @@ def parse_quake_records(records: list, target_name: str = "", source_label: str 
 
 
 def merge_datasets(datasets: list) -> dict:
-    """合并多个搜索词的 parsed 数据，去重"""
-    merged = {"domains": {}, "ips": {}, "urls": set(), "systems": {}, "social": [], "todos": []}
+    """合并多个搜索词的 parsed 数据，去重并重编号 system_id。"""
+    merged = {"domains": {}, "ips": {}, "urls": [], "systems": {}, "social": [], "todos": []}
     seen_urls = set()
+    seen_social = set()
+    seen_todos = set()
 
     for ds in datasets:
         for item in ds.get("domains", []):
             key = item.get("sub", "")
             if key and key not in merged["domains"]:
-                merged["domains"][key] = item
+                merged["domains"][key] = dict(item)
 
         for item in ds.get("ips", []):
             key = item.get("ip", "")
             if key and key not in merged["ips"]:
-                merged["ips"][key] = item
+                merged["ips"][key] = dict(item)
 
         for item in ds.get("urls", []):
             key = f"{item.get('ip','')}:{item.get('url','')}"
             if key not in seen_urls:
                 seen_urls.add(key)
-                # 用 set 无法存 dict，临时存 list
-                if "urls_list" not in merged:
-                    merged["urls_list"] = []
-                merged["urls_list"].append(item)
+                merged["urls"].append(dict(item))
 
         for item in ds.get("systems", []):
             key = item.get("name", "")
-            if key and key not in merged["systems"]:
-                merged["systems"][key] = item
+            if not key:
+                continue
+            if key not in merged["systems"]:
+                merged["systems"][key] = dict(item)
+            else:
+                merged["systems"][key]["members"] = (
+                    int(merged["systems"][key].get("members") or 0) + int(item.get("members") or 0)
+                )
 
-        merged["todos"].extend(ds.get("todos", []))
+        for item in ds.get("social", []):
+            sk = (item.get("dim", ""), item.get("type", ""), item.get("name", ""))
+            if sk not in seen_social:
+                seen_social.add(sk)
+                merged["social"].append(dict(item))
+
+        for item in ds.get("todos", []):
+            tk = item.get("action", "")
+            if tk and tk not in seen_todos:
+                seen_todos.add(tk)
+                merged["todos"].append(dict(item))
+
+    systems_list = []
+    for i, s in enumerate(merged["systems"].values(), 1):
+        s["system_id"] = f"S-{i:03d}"
+        systems_list.append(s)
 
     return {
         "domains": list(merged["domains"].values()),
         "ips": list(merged["ips"].values()),
-        "urls": merged.get("urls_list", []),
-        "systems": list(merged["systems"].values()),
-        "social": [],
-        "todos": merged["todos"][:10]
+        "urls": merged["urls"],
+        "systems": systems_list,
+        "social": merged["social"],
+        "todos": merged["todos"][:10],
     }
 
 
@@ -280,18 +298,21 @@ def main():
     print(f"  todos: {len(report_data['todos'])}")
 
     # 保存中间 JSON
-    json_path = args.output.replace(".xlsx", ".json")
+    json_path = os.path.splitext(args.output)[0] + ".json"
+    os.makedirs(os.path.dirname(os.path.abspath(json_path)), exist_ok=True)
     with open(json_path, "w", encoding="utf-8") as f:
         json.dump(report_data, f, ensure_ascii=False, indent=2)
     print(f"\n中间 JSON 保存到: {json_path}")
 
-    # 生成 xlsx + MD：直接复用编排器（import 调用，避免 os.system 在中文 Windows 下走 cmd.exe 破坏中文参数）
+    # 生成 xlsx + targets.csv + MD：直接复用编排器（import 调用，避免 os.system 在中文 Windows 下走 cmd.exe 破坏中文参数）
     try:
         import infogather_report as reporter
         tools = reporter.infer_tools(report_data)
         xlsx_path, md_path, info = reporter.build_report(
             args.target, args.output, report_data, tools)
         print(f"\n[OK] 表格文件已生成: {xlsx_path}（{len(info['sheets'])} sheets，引擎 gen_ledger_v2）")
+        if info.get("csv_path"):
+            print(f"[OK] 目标流转表已生成: {info['csv_path']}（{info.get('targets_count', 0)} 个系统）")
         print(f"[OK] MD 报告已生成:  {md_path}")
         if info["violations"]:
             print(f"[!] 枚举合规告警 {len(info['violations'])} 处，建议复核")

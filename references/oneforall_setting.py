@@ -57,7 +57,7 @@ enable_partial_module = [
     'modules.search.so',      # 360搜索
     'modules.search.sogou',
     'modules.search.gitee',
-    # 已配置 API Key 的模块（见 config/api.py：fofa_api_key 已填）
+    # 已配置 API Key 的模块（见 按需在 config/api.py 通过环境变量读取 fofa_api_key）
     'modules.search.fofa_api',
     # DNS 记录查询（纯DNS，快且无网络限制）
     'modules.dnsquery.mx',

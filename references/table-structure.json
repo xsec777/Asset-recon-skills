@@ -2,7 +2,7 @@
   "schema_name": "SRC 综合资产台账结构模板",
   "schema_version": "2.1",
   "based_on": "v2.0（10 sheet）；v2.1 新增「应用资产」sheet（小程序/APP/公众号等非 web 资产，全资产类型覆盖铁律）",
-  "domain_model": "SRC 资产侦察台账：以企业为主体，归集其股权结构、域名/IP/URL 互联网暴露面，以及指纹、端口服务、社工线索，**以及非 web 应用资产（小程序/APP/公众号/企业微信/快应用/H5）**。**纯信息搜集，不含任何漏洞验证/利用字段。** v2 在 v1 基础上对齐下游渗透工作流：新增「系统资产」（补上原表缺失的系统层，作同皮合并依据）与「种子队列」（四态台账，支撑断点续跑），统一 host:port 为去重键，并保留 来源sheet+来源行号 用于覆盖率回溯。系统资产 由聚类回填；种子队列 可由资产数据机械投影，两表均可初始为空壳。v2.1 再补「应用资产」——贯彻「全资产类型覆盖」：凡归属单位的资产（web 与非 web）一律入账。",
+  "domain_model": "SRC 资产侦察台账：以企业为主体，归集其股权结构、域名/IP/URL 互联网暴露面，以及指纹、端口服务、社工线索，**以及非 web 应用资产（小程序/APP/公众号/企业微信/快应用/H5）**。**纯信息搜集，不含任何漏洞验证/利用字段。** v2 在 v1 基础上对齐下游渗透工作流：新增「系统资产」（补上原表缺失的系统层，作同皮合并依据）与「种子队列」（五态台账，支撑断点续跑），统一 host:port 为去重键，并保留 来源sheet+来源行号 用于覆盖率回溯。系统资产 由聚类回填；种子队列 可由资产数据机械投影，两表均可初始为空壳。v2.1 再补「应用资产」——贯彻「全资产类型覆盖」：凡归属单位的资产（web 与非 web）一律入账。",
   "reusable": true,
   "upstream": "recon（资产侦察产出）",
   "downstream": "下游渗透阶段（锁面/自由跳渗透）",
@@ -194,17 +194,17 @@
         {
           "key": "目标 slug",
           "value_type": "text",
-          "description": "渗透阶段回填：本地专项库的目标名（如 lixiang），对应 <数据根>/targets/<slug>/"
+          "description": "渗透阶段回填：本地专项库的目标名（如 sample-target），对应 <数据根>/targets/<slug>/"
         },
         {
-          "key": "pentrack 库路径",
+          "key": "下游库路径",
           "value_type": "text",
-          "description": "渗透阶段回填：本项目所在的目标专项库绝对路径（<数据根>/targets/<slug>/pentrack.db）"
+          "description": "渗透阶段回填：本项目所在的目标专项库绝对路径（<数据根>/targets/<slug>/downstream.db）"
         },
         {
           "key": "项目 ID",
           "value_type": "text",
-          "description": "渗透阶段回填：pentrack 项目 id（12 位 hex），用于把台账行与库内记录对上"
+          "description": "渗透阶段回填：下游系统 项目 id（12 位 hex），用于把台账行与库内记录对上"
         }
       ]
     },
@@ -321,7 +321,7 @@
           "index": 1,
           "type": "text",
           "nullable": true,
-          "description": "根域，如 kanzhun.com"
+          "description": "根域，如 corp.example.com"
         },
         {
           "name": "子域名",
@@ -338,7 +338,7 @@
           "type": "enum",
           "nullable": true,
           "description": "资产归属主体",
-          "example": "北京小锋科技有限公司"
+          "example": "示例科技有限公司"
         },
         {
           "name": "IP",
@@ -347,7 +347,7 @@
           "type": "ip",
           "nullable": false,
           "description": "子域解析到的 IP",
-          "example": "101.227.22.135"
+          "example": "203.0.113.135"
         },
         {
           "name": "来源",
@@ -390,7 +390,7 @@
           "type": "ip",
           "nullable": false,
           "description": "目标 IP",
-          "example": "101.227.22.135"
+          "example": "203.0.113.135"
         },
         {
           "name": "关联域名",
@@ -399,7 +399,7 @@
           "type": "text",
           "nullable": false,
           "description": "反查关联域名",
-          "example": "img.kanzhun.com"
+          "example": "img.corp.example.com"
         },
         {
           "name": "地理位置",
@@ -424,7 +424,7 @@
           "type": "enum",
           "nullable": false,
           "description": "资产归类",
-          "example": "Hunter发现/北京小锋科技有限公司"
+          "example": "Hunter发现/示例科技有限公司"
         },
         {
           "name": "来源",
@@ -449,7 +449,7 @@
           "type": "url",
           "nullable": false,
           "description": "完整 URL（含 scheme+host+port）",
-          "example": "http://101.227.22.135:8880"
+          "example": "http://203.0.113.135:8880"
         },
         {
           "name": "响应状态",
@@ -485,7 +485,7 @@
           "type": "ip",
           "nullable": false,
           "description": "对应 IP",
-          "example": "101.227.22.135"
+          "example": "203.0.113.135"
         },
         {
           "name": "来源",
@@ -544,7 +544,7 @@
           "type": "text",
           "nullable": false,
           "description": "该组代表入口，去重键原子",
-          "example": "101.227.22.135:8880"
+          "example": "203.0.113.135:8880"
         },
         {
           "name": "成员数",
@@ -837,7 +837,7 @@
     },
     "种子队列": {
       "type": "table",
-      "description": "四态台账（原表缺失，本版新增）= 下游渗透的执行队列与断点。一行一个 host:port 原子。跨会话续跑先读本表找「待办」；跑完用 来源sheet+来源行号 核对覆盖率。等同渗透工作流的种子队列台账。",
+      "description": "五态台账（原表缺失，本版新增）= 下游渗透的执行队列与断点。一行一个 host:port 原子。跨会话续跑先读本表找「待办」；跑完用 来源sheet+来源行号 核对覆盖率。等同渗透工作流的种子队列台账。",
       "is_queue": true,
       "columns": [
         {
@@ -847,7 +847,7 @@
           "type": "text",
           "nullable": false,
           "description": "去重键/原子；台账计数只认这一列",
-          "example": "101.227.22.135:8880"
+          "example": "203.0.113.135:8880"
         },
         {
           "name": "系统ID",
@@ -898,7 +898,7 @@
           "index": 7,
           "type": "enum",
           "nullable": false,
-          "description": "四态",
+          "description": "五态",
           "enum_ref": "终态",
           "example": "待办"
         },
@@ -1048,10 +1048,10 @@
     "encoding": "UTF-8",
     "header_row": "各 table 类 sheet 第 1 行为表头；概览为 key-value 双列",
     "empty_shells": "指纹识别/端口服务/系统资产/种子队列 初始可仅建表头、无数据，代表相应阶段尚未执行",
-    "reuse_guidance": "以此 JSON 为模板，按 sheets/columns 生成同结构 xlsx；enum_ref 字段引用 enumerations 取值集合做校验；跑完资产侦察后由下游渗透阶段回填 系统资产 / 种子队列 两表的最新状态，以及 概览 的 目标 slug / pentrack 库路径 / 项目 ID 三项",
+    "reuse_guidance": "以此 JSON 为模板，按 sheets/columns 生成同结构 xlsx；enum_ref 字段引用 enumerations 取值集合做校验；跑完资产侦察后由下游渗透阶段回填 系统资产 / 种子队列 两表的最新状态，以及 概览 的 目标 slug / 下游库路径 / 项目 ID 三项",
     "dedup_key": "host:port —— 域名资产按默认端口补齐后与 URL资产 合并；台账只认合并后的原子数（避免「上千条」误当上千个目标）",
     "provenance": "种子队列每行必须带 来源sheet + 来源行号，缺则无法回溯覆盖率",
-    "queue_states": "四态：待办 / 进行中 / 已挖透 / 同皮已覆盖 / 判废（判废必带原因）",
+    "queue_states": "五态：待办 / 进行中 / 已挖透 / 同皮已覆盖 / 判废（判废必带原因）",
     "same_template": "同皮判定四要素：title + Server + favicon 哈希 + 登录页特征；指纹识别为空时由 agent 现场聚类写回 系统资产",
     "scope_boundary": "本包只做信息搜集：系统资产 由指纹/聚类回填（title + Server + favicon 哈希 + 登录页）；种子队列 的 终态/判废原因 可由资产数据机械投影（不可达即判废），但「已出漏洞数」属下游渗透阶段产物——recon 恒写 0，不产出任何漏洞内容。",
     "queue_derivation": "脚本未收到 queue 键时自动派生：以 urls 为主、domains 补子域（默认端口 443/80），按 host:port 去重；可访问性 ∈ 公网不可达 / 需授权内网 → 终态=判废 + 原因，其余=待办"
@@ -1060,13 +1060,13 @@
     "purpose": "把本表对齐下游渗透的锁面/自由跳工作流。",
     "changes": [
       "新增 系统资产 sheet：补上原表缺失的「系统」层，为同皮合并（§3.3）提供依据",
-      "新增 种子队列 sheet：承载四态台账，支撑断点续跑与覆盖率核对",
+      "新增 种子队列 sheet：承载五态台账，支撑断点续跑与覆盖率核对",
       "URL资产.系统类型 → 响应状态：原列实际装响应状态（示例 301 Moved Permanently），改名消除歧义",
       "URL资产 新增 系统ID：回填聚类结果，可 join 系统资产",
       "域名资产 新增 端口：默认 443/80，用于与 URL资产 按 host:port 合并",
       "指纹识别 新增 favicon哈希：同皮判定四要素之一",
       "概览 新增 系统资产 / 种子队列 条数两项",
-      "概览 新增 目标 slug / pentrack 库路径 / 项目 ID 三项（由 渗透阶段回填，把台账与本地专项库对上）",
+      "概览 新增 目标 slug / 下游库路径 / 项目 ID 三项（由 渗透阶段回填，把台账与本地专项库对上）",
       "v2.1 新增 应用资产 sheet（小程序/APP/公众号/企业微信/快应用/H5 等非 web 资产）+ 概览 对应计数项；落实「全资产类型覆盖」铁律"
     ],
     "consumption_order": [

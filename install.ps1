@@ -29,6 +29,7 @@
 param(
   [string]$Root = $(if ($env:ASSET_RECON_TOOLS) { $env:ASSET_RECON_TOOLS } else { Join-Path $HOME 'asset-recon-tools' }),
   [string[]]$Only = @(),
+  [string]$PyPIMirror = '',
   [switch]$Force
 )
 
@@ -88,11 +89,16 @@ function Install-OneForAll {
   $dir = Join-Path $Root 'OneForAll'
   if ((Test-Path $dir) -and -not $Force) { Write-Host "  [跳过] OneForAll 已存在（-Force 可覆盖）"; return }
   if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+    throw "未检测到 git，请先安装 Git 后再部署 OneForAll。"
+  }
   Write-Host "  [克隆] OneForAll"
   git clone --depth 1 https://github.com/shmilylty/OneForAll.git $dir
   $py = if (Get-Command python -ErrorAction SilentlyContinue) { 'python' } else { 'python3' }
   Write-Host "  [依赖] pip install -r requirements.txt"
-  & $py -m pip install -r (Join-Path $dir 'requirements.txt') -i https://mirrors.aliyun.com/pypi/simple/
+  $pipArgs = @('-m', 'pip', 'install', '-r', (Join-Path $dir 'requirements.txt'))
+  if ($PyPIMirror) { $pipArgs += @('-i', $PyPIMirror) }
+  & $py @pipArgs
   Write-Host "  [完成] OneForAll -> $dir"
 }
 
@@ -104,10 +110,15 @@ function Install-Nmap {
   if ((Test-Path $dir) -and -not $Force) { Write-Host "  [跳过] nmap 已存在（-Force 可覆盖）"; return }
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   $page = Invoke-WebRequest -Uri 'https://nmap.org/dist/' -UseBasicParsing -Headers $Headers
-  $m = [regex]::Matches($page.Content, 'href="(nmap-[\d.]+-win32\.zip)"') |
-       ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique
+  $m = [regex]::Matches($page.Content, 'href="(nmap-([\d.]+)-win32\.zip)"') |
+       ForEach-Object {
+         [PSCustomObject]@{
+           File = $_.Groups[1].Value
+           Ver  = try { [version]$_.Groups[2].Value } catch { [version]'0.0' }
+         }
+       } | Sort-Object Ver, File -Unique
   if (-not $m) { Write-Warning "未能自动定位 nmap 压缩包，请手动到 https://nmap.org/download.html 下载 zip 版并解压到 $dir"; return }
-  $file = $m[-1]
+  $file = $m[-1].File
   $url = "https://nmap.org/dist/$file"
   $zip = Join-Path $env:TEMP $file
   Write-Host "  [下载] nmap <- $url"
@@ -119,6 +130,8 @@ function Install-Nmap {
 
 # 通用目录字典：SecLists common.txt
 function Install-Dict {
+  param([string]$Name = 'dict')
+  if (-not (Test-Wanted $Name)) { return }
   $dictDir = Join-Path $Root 'dict'
   New-Item -ItemType Directory -Force -Path $dictDir | Out-Null
   $dest = Join-Path $dictDir 'common.txt'
@@ -133,18 +146,31 @@ Write-Host "asset-recon 工具箱部署"
 Write-Host "安装根目录 <TOOLS_ROOT>: $Root"
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 
-Install-Zip  -Name 'subfinder' -Repo 'projectdiscovery/subfinder' -Pattern 'windows_amd64\.zip$'
-Install-Zip  -Name 'httpx'     -Repo 'projectdiscovery/httpx'     -Pattern 'windows_amd64\.zip$'
-Install-Zip  -Name 'naabu'     -Repo 'projectdiscovery/naabu'     -Pattern 'windows_amd64\.zip$'
-Install-Zip  -Name 'crt.sh'    -Repo 'az7rb/crt.sh'               -Pattern 'windows_amd64\.zip$'
-Install-Zip  -Name 'EHole'     -Repo 'EdgeSecurityTeam/EHole'     -Pattern 'EHole_windows_amd64\.zip$'
-Install-Zip  -Name 'ffuf'      -Repo 'ffuf/ffuf'                  -Pattern 'windows_amd64\.zip$'
-Install-Exe  -Name 'dirsearch' -Repo 'maurosoria/dirsearch'      -Pattern 'windows-x64\.exe$'
-Install-OneForAll
-Install-Nmap
-Install-Dict
+$steps = @(
+  @{ Name = 'subfinder'; Action = { Install-Zip -Name 'subfinder' -Repo 'projectdiscovery/subfinder' -Pattern 'windows_amd64\.zip$' } },
+  @{ Name = 'httpx';     Action = { Install-Zip -Name 'httpx'     -Repo 'projectdiscovery/httpx'     -Pattern 'windows_amd64\.zip$' } },
+  @{ Name = 'naabu';     Action = { Install-Zip -Name 'naabu'     -Repo 'projectdiscovery/naabu'     -Pattern 'windows_amd64\.zip$' } },
+  @{ Name = 'crt.sh';    Action = { Install-Zip -Name 'crt.sh'    -Repo 'az7rb/crt.sh'               -Pattern 'windows_amd64\.zip$' } },
+  @{ Name = 'EHole';     Action = { Install-Zip -Name 'EHole'     -Repo 'EdgeSecurityTeam/EHole'     -Pattern 'EHole_windows_amd64\.zip$' } },
+  @{ Name = 'ffuf';      Action = { Install-Zip -Name 'ffuf'      -Repo 'ffuf/ffuf'                  -Pattern 'windows_amd64\.zip$' } },
+  @{ Name = 'dirsearch'; Action = { Install-Exe -Name 'dirsearch' -Repo 'maurosoria/dirsearch'      -Pattern 'windows-x64\.exe$' } },
+  @{ Name = 'OneForAll'; Action = { Install-OneForAll } },
+  @{ Name = 'nmap';      Action = { Install-Nmap } },
+  @{ Name = 'dict';      Action = { Install-Dict } }
+)
+$failures = @()
+foreach ($s in $steps) {
+  try { & $s.Action }
+  catch {
+    Write-Warning "[$($s.Name)] 部署失败: $($_.Exception.Message)"
+    $failures += $s.Name
+  }
+}
 
 Write-Host ""
 Write-Host "==== 完成 ===="
+if ($failures.Count -gt 0) {
+  Write-Warning "以下组件未完成部署: $($failures -join ', ')（可单独使用 -Only 重试或手动配置）"
+}
 Write-Host "把 <TOOLS_ROOT> 记为：$Root"
 Write-Host "后续命令中的 <TOOLS_ROOT> 替换为该路径即可（见 references/00-tools-manual.md §4）。"

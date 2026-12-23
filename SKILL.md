@@ -164,7 +164,7 @@ Web/HTTP · 微信生态（小程序·公众号·企业微信）· 移动 APP（
 - 组织名起步（企业资产四源，`references/02` §0.1）：爱企查+风鸟双平台（风鸟可搜 APP 资产）→ ICP 备案系统
   （公司名→备案号+域名/网站/小程序/APP，备案号再反查搜索引擎导出域名）→
   无影多搜索引擎聚合导出 + 企业关联资产爬取走**无影 MCP**（无影=TscanPlus 体系，MCP/CLI 操作手册
-  `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`）→ 全部汇总去重成初始主域清单。
+  `<TOOLS_ROOT>\skills\tscanplus`）→ 全部汇总去重成初始主域清单。
 - 子域名合查（`references/02` §1.4）：OneForAll + 空间引擎两路并跑，合并去重后进后处理。
 - IP 网段反哺（`references/02` §2.5）：零散 IP 用无影资产整理归并成网段 → FOFA
   `ip="x.x.x.0/24" && is_domain=true` 捞同段存活域名资产，回流子域清单。
@@ -174,7 +174,7 @@ Web/HTTP · 微信生态（小程序·公众号·企业微信）· 移动 APP（
 - 股权穿透：`references/04-equity-penetration.md`（爱企查优先于小蓝本，递归深度 3-4、持股≥51%）。
 
 ### 6.2 认指纹
-- 无影 web 指纹识别（TscanPlus `url_scan`，操作手册 `<TOOLS_ROOT>\A-Resouces\skills\TscanPlus-skill`）：
+- 无影 web 指纹识别（TscanPlus `url_scan`，操作手册 `<TOOLS_ROOT>\skills\tscanplus`）：
   导入域名/IP 清单批量**探活+指纹检测**一步完成，存活与技术栈直接进台账。
 - `whatweb -a 3 <url>` 组件/CMS/框架；`httpx -tech-detect`；favicon hash（MMH3）跨站同款比对。
 - 响应头 `Server` / `X-Powered-By` / `Set-Cookie`；报错页特征；JS 依赖栈。
@@ -251,11 +251,11 @@ references/
   09-fingerprint.md              认指纹方法与工具
   10-port-service.md             扫端口 / 摸服务方法
   11-search-engine-dorks.md      搜索引擎 dork 速查（报错站救活 + 倾向参数）
-  12-local-tools.md              本地工具速查（<TOOLS_ROOT>/02_AssetScan 路径+命令+坑）
+  12-local-tools.md              本地工具速查（<TOOLS_ROOT>/<TOOLS_ROOT> 路径+命令+坑）
   13-multitype-assets.md         🔴 全资产类型覆盖（web/小程序/APP/公众号/开放接口/邮箱/云存储… 各类型搜集方法 + 自检清单）
 
 platform-skills/
-  fofoapi/README.md               FOFA 第三方兼容代理 fofoapi.com（主用线，Key 已内置）
+  fofoapi/README.md               FOFA 第三方兼容代理 fofoapi.com（主用线，Key 由环境变量注入）
   hunter-qianxin/README.md       奇安信 Hunter（API 脚本 + Chrome MCP 导航）
   quake360/README.md              360Quake（导航/JS fetch/细分拼凑/导出）
 

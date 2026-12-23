@@ -4,23 +4,28 @@
 infogather_quake.py — Quake 360 测绘数据合并 & body搜索质检工具
 
 功能:
-  1. classify_results() → 对 Quake 原始记录分类(Lavel A/B)
+  1. classify_results() → 对 Quake 原始记录分类(Level A/B)
   2. check_body_confidence() → 对 body 搜索产出做可信度判断
-  3. quake_to_report() → 转 infogather_report.py 的 JSON 输入格式
+  3. quake_to_report() → 转 infogather_report.py 的 v2.1 规范 JSON 输入格式
 
 用法:
   # 1) 分类 domain 搜索产出
   python infogather_quake.py classify diagnoses.json [output.json]
 
   # 2) 质检 body 搜索产出（判断搜索结果是否可信）
-  python infogather_quake.py check data.json
+  python infogather_quake.py check data.json [target_name]
 
   # 3) 转 infogather_report.py 需要的格式
-  python infogather_quake.py to-report data.json report_data.json
+  python infogather_quake.py to-report data.json [target_name] [output.json]
 """
 
-import json, sys
-from collections import Counter
+import json, sys, os
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import convert_to_std_v2 as _conv  # noqa: E402
 
 
 # ══════════════════════════════════════════════
@@ -165,7 +170,7 @@ def quake_to_report(records: list, target_name: str = "") -> dict:
         note = ""
         if "JumpServer" in title or "堡垒机" in title:
             note = "⚠️堡垒机"
-        elif "LogViwer" in title or "日志" in title:
+        elif "LogViewer" in title or "LogViwer" in title or "日志" in title:
             note = "⚠️日志查看器"
         elif "接口文档" in title or "webapi" in title or "swagger" in title.lower():
             note = "⭐API文档"
@@ -178,52 +183,78 @@ def quake_to_report(records: list, target_name: str = "") -> dict:
         elif "nginx" in title.lower():
             note = "默认页"
 
+        http_code = ((r.get("service") or {}).get("http") or {}).get("status_code", "")
         urls_list.append({
             "url": url,
-            "system": title or "(空标题)",
+            "status": str(http_code) if http_code else "",
+            "system_id": "",
             "accessible": "公网可达",
             "ip": ip,
-            "source": "Quake360 %s" % target_name,
-            "note": note,
+            "source": "Quake360",
+            "note": (f"{title} {note}").strip() if title else note,
         })
 
-        # IP去重
+        # IP 去重（v2.1 规范键）
         if ip and ip not in ips_map:
             ips_map[ip] = {"ip": ip, "domain": hostname, "location": "", "isp": "", "type": "Quake发现", "source": "Quake360"}
 
-        # 域名去重
+        # 域名去重（v2.1 规范键：root/sub/unit/ip/source/note/port）
         if hostname and hostname not in domains_map:
-            domains_map[hostname] = {"domain": hostname, "unit": target_name, "ip": ip, "source": "Quake360", "note": ""}
+            domains_map[hostname] = {
+                "root": _conv._root_domain(hostname),
+                "sub": hostname,
+                "unit": target_name,
+                "ip": ip,
+                "source": "Quake360",
+                "note": title,
+                "port": int(port) if str(port).isdigit() else "",
+            }
 
-        # 系统去重
+        # 系统初筛聚类（v2.1 规范键）
         if title and title not in systems_map:
-            systems_map[title] = {"system": title, "tech": "", "unit": target_name, "ports": str(port), "source": "Quake360"}
+            systems_map[title] = {
+                "name": title,
+                "title": title,
+                "host_port": f"{ip}:{port}",
+                "members": 1,
+                "server": "",
+                "stack": "",
+                "login": "",
+                "unit": target_name,
+                "evidence": "Quake title（初筛，待指纹确认）",
+                "src_sheet": "URL资产",
+                "src_row": len(urls_list) + 1,
+            }
         elif title:
-            existing = systems_map[title]["ports"]
-            if str(port) not in existing:
-                systems_map[title]["ports"] += "/%s" % port
+            systems_map[title]["members"] += 1
+
+    systems_list = []
+    for idx, s in enumerate(systems_map.values(), 1):
+        entry = {"system_id": f"S-{idx:03d}", "group": ""}
+        entry.update(s)
+        systems_list.append(entry)
 
     result = {
         "domains": list(domains_map.values()),
         "ips": list(ips_map.values()),
         "urls": urls_list,
-        "systems": list(systems_map.values()),
+        "systems": systems_list,
         "social": [],
         "todos": [],
     }
 
-    # 自动生成待办
-    high_items = [u for u in urls_list if u["note"].startswith("⚠️") or u["note"].startswith("⭐")]
+    # 自动生成侦察跟进待办（严格只做信息搜集，不含漏洞利用）
+    high_items = [u for u in urls_list if "⚠️" in u["note"] or "⭐" in u["note"]]
     if high_items:
         for item in high_items[:5]:
             result["todos"].append({
                 "priority": "⭐⭐⭐",
-                "action": "%s — %s (%s)" % (item["note"], item["system"], item["url"]),
+                "action": "%s (%s)" % (item["note"], item["url"]),
             })
     if urls_list:
         result["todos"].append({
             "priority": "⭐⭐",
-            "action": "测试 %s 个公网可达系统的弱口令/默认配置" % len(urls_list),
+            "action": "核验 %s 个公网可达系统的指纹、认证入口与暴露面" % len(urls_list),
         })
 
     return result
@@ -238,7 +269,7 @@ if __name__ == "__main__":
         print("用法:")
         print("  python infogather_quake.py classify diagnoses.json [output.json]")
         print("  python infogather_quake.py check data.json [target_name]")
-        print("  python infogather_quake.py to-report data.json [output.json]")
+        print("  python infogather_quake.py to-report data.json [target_name] [output.json]")
         sys.exit(1)
 
     mode = sys.argv[1]
